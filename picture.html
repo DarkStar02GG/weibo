@@ -3,9 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
-    <title>🖼️ 图片库</title>
+    <title>🖼️ 多 ZIP 图片库</title>
 
-    <!-- ========== 依赖库：cdnjs（Cloudflare） + 国内兜底 ========== -->
+    <!-- JSZip：cdnjs + 国内兜底 -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
     <script>
         if (typeof JSZip === 'undefined') {
@@ -21,11 +21,9 @@
             font-family: system-ui, -apple-system, sans-serif;
             padding: 1rem;
             color: #e8edf5;
+            -webkit-tap-highlight-color: transparent;
         }
-        .container {
-            max-width: 1200px;
-            margin: 0 auto;
-        }
+        .container { max-width: 1200px; margin: 0 auto; }
 
         .nav-bar {
             display: flex;
@@ -52,38 +50,75 @@
             padding: 4px 12px;
             border-radius: 40px;
             transition: 0.2s;
+            cursor: pointer;
         }
         .nav-bar .back-link:active { background: rgba(255,255,255,0.08); }
-        .nav-bar .title {
-            font-weight: 500;
-            font-size: 1rem;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        }
+        .nav-bar .title { font-weight: 500; font-size: 1rem; display: flex; align-items: center; gap: 8px; }
         .nav-bar .title i { color: #4ecdc4; }
-        .nav-bar .info {
-            font-size: 0.8rem;
-            color: #5a7a9f;
-        }
+        .nav-bar .info { font-size: 0.8rem; color: #5a7a9f; }
 
-        .loading {
+        /* ===== 导入区 ===== */
+        .upload-area {
+            background: rgba(255,255,255,0.04);
+            border: 1px dashed rgba(255,255,255,0.15);
+            border-radius: 16px;
+            padding: 1.5rem 1.2rem;
             text-align: center;
-            padding: 4rem 1rem;
-            color: #5a7a9f;
-        }
-        .loading i {
-            font-size: 2.5rem;
-            display: block;
             margin-bottom: 1rem;
-            color: #4ecdc4;
+            cursor: pointer;
+            transition: 0.2s;
         }
-        .spinner { animation: spin 1s linear infinite; }
-        @keyframes spin {
-            0% { transform: rotate(0deg); }
-            100% { transform: rotate(360deg); }
+        .upload-area:active { background: rgba(255,255,255,0.08); }
+        .upload-area i { font-size: 2.2rem; color: #4ecdc4; display: block; margin-bottom: 0.6rem; }
+        .upload-area .label { font-size: 0.95rem; color: #c8d6e5; }
+        .upload-area .sub { font-size: 0.7rem; color: #5a7a9f; margin-top: 0.4rem; }
+        .upload-area input { display: none; }
+
+        .parts-box {
+            background: rgba(255,255,255,0.03);
+            border: 1px solid rgba(255,255,255,0.06);
+            border-radius: 12px;
+            padding: 0.8rem 1rem;
+            margin-bottom: 1.2rem;
+            font-size: 0.75rem;
+            color: #8ba0c9;
+        }
+        .parts-box .parts-title { color: #c8d6e5; font-weight: 500; margin-bottom: 0.4rem; }
+        .parts-box ul { list-style: none; padding-left: 0; }
+        .parts-box li {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 0.25rem 0;
+            border-bottom: 1px dashed rgba(255,255,255,0.05);
+            word-break: break-all;
+        }
+        .parts-box li:last-child { border-bottom: none; }
+        .parts-box .size { color: #5a7a9f; font-size: 0.65rem; }
+        .parts-box .clear-btn {
+            margin-top: 0.6rem;
+            background: rgba(255,107,107,0.15);
+            border: 1px solid rgba(255,107,107,0.3);
+            color: #ff9b9b;
+            padding: 0.35rem 0.8rem;
+            border-radius: 20px;
+            font-size: 0.7rem;
+            cursor: pointer;
+        }
+        .parts-box .clear-btn:active { background: rgba(255,107,107,0.3); }
+
+        .error-box {
+            background: rgba(255,107,107,0.1);
+            border: 1px solid rgba(255,107,107,0.3);
+            border-radius: 12px;
+            padding: 1rem;
+            margin-bottom: 1rem;
+            color: #ff9b9b;
+            font-size: 0.75rem;
+            line-height: 1.6;
+            word-break: break-all;
+            white-space: pre-wrap;
         }
 
+        /* ===== 图片网格 ===== */
         .image-grid {
             display: grid;
             grid-template-columns: repeat(5, 1fr);
@@ -112,9 +147,7 @@
         }
         .image-grid .img-item .file-name {
             position: absolute;
-            bottom: 0;
-            left: 0;
-            right: 0;
+            bottom: 0; left: 0; right: 0;
             padding: 0.3rem 0.5rem;
             background: rgba(0,0,0,0.6);
             backdrop-filter: blur(4px);
@@ -138,13 +171,19 @@
             font-size: 0.7rem;
         }
 
-        /* ===== 全屏查看器 ===== */
+        .empty-hint {
+            grid-column: 1 / -1;
+            text-align: center;
+            padding: 2rem 1rem;
+            color: #4a6a8f;
+        }
+        .empty-hint i { font-size: 2.5rem; display: block; margin-bottom: 0.8rem; opacity: 0.4; }
+
+        /* ===== 查看器 ===== */
         .viewer-overlay {
             position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
             background: rgba(0,0,0,0.95);
             backdrop-filter: blur(20px);
             -webkit-backdrop-filter: blur(20px);
@@ -158,25 +197,19 @@
             overflow: hidden;
         }
         .viewer-overlay.active { display: flex; }
-        @keyframes fadeIn {
-            from { opacity: 0; }
-            to { opacity: 1; }
-        }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 
         .viewer-wrapper {
             position: relative;
-            width: 100%;
-            height: 100%;
+            width: 100%; height: 100%;
             display: flex;
             justify-content: center;
             align-items: center;
             overflow: hidden;
             touch-action: none;
         }
-
         .viewer-image-container {
-            width: 100%;
-            height: 100%;
+            width: 100%; height: 100%;
             display: flex;
             justify-content: center;
             align-items: center;
@@ -184,10 +217,7 @@
             touch-action: none;
             cursor: grab;
         }
-        .viewer-image-container:active {
-            cursor: grabbing;
-        }
-
+        .viewer-image-container:active { cursor: grabbing; }
         .viewer-image {
             max-width: 100%;
             max-height: 100%;
@@ -200,17 +230,14 @@
             will-change: transform;
             transform-origin: center center;
         }
-
         .viewer-close {
             position: absolute;
-            top: 16px;
-            right: 20px;
+            top: 16px; right: 20px;
             color: #fff;
             font-size: 1.8rem;
             cursor: pointer;
             background: rgba(0,0,0,0.5);
-            width: 44px;
-            height: 44px;
+            width: 44px; height: 44px;
             border-radius: 50%;
             display: flex;
             align-items: center;
@@ -220,15 +247,10 @@
             z-index: 20;
             touch-action: manipulation;
         }
-        .viewer-close:active {
-            background: rgba(255,255,255,0.2);
-            transform: scale(0.9);
-        }
-
+        .viewer-close:active { background: rgba(255,255,255,0.2); transform: scale(0.9); }
         .viewer-counter {
             position: absolute;
-            bottom: 24px;
-            left: 50%;
+            bottom: 24px; left: 50%;
             transform: translateX(-50%);
             color: #8ba0c9;
             font-size: 0.85rem;
@@ -241,7 +263,6 @@
             z-index: 20;
             pointer-events: none;
         }
-
         .viewer-nav {
             position: absolute;
             top: 50%;
@@ -257,8 +278,7 @@
             z-index: 15;
             background: rgba(0,0,0,0.2);
             border-radius: 50%;
-            width: 50px;
-            height: 50px;
+            width: 50px; height: 50px;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -270,11 +290,9 @@
         }
         .viewer-nav.prev { left: 8px; }
         .viewer-nav.next { right: 8px; }
-
         .viewer-hint {
             position: absolute;
-            bottom: 80px;
-            left: 50%;
+            bottom: 80px; left: 50%;
             transform: translateX(-50%);
             color: rgba(255,255,255,0.25);
             font-size: 0.7rem;
@@ -287,20 +305,14 @@
         }
 
         @media (max-width: 768px) {
-            .image-grid {
-                grid-template-columns: repeat(4, 1fr);
-                gap: 8px;
-            }
+            .image-grid { grid-template-columns: repeat(4, 1fr); gap: 8px; }
             .viewer-nav { width: 40px; height: 40px; font-size: 1.4rem; }
             .viewer-close { top: 12px; right: 14px; width: 38px; height: 38px; font-size: 1.4rem; }
             .viewer-counter { bottom: 16px; font-size: 0.7rem; padding: 0.2rem 0.8rem; }
             .viewer-hint { display: none; }
         }
         @media (max-width: 480px) {
-            .image-grid {
-                grid-template-columns: repeat(3, 1fr);
-                gap: 6px;
-            }
+            .image-grid { grid-template-columns: repeat(3, 1fr); gap: 6px; }
             .nav-bar .title { font-size: 0.85rem; }
             .nav-bar .info { font-size: 0.65rem; }
         }
@@ -310,15 +322,28 @@
 
 <div class="container">
     <div class="nav-bar">
-        <a href="index.html" class="back-link"><i class="fas fa-arrow-left"></i> 返回</a>
+        <span class="back-link" id="navBack"><i class="fas fa-arrow-left"></i> 返回</span>
         <span class="title"><i class="fas fa-images"></i> 图片库</span>
-        <span class="info" id="infoText">加载中...</span>
+        <span class="info" id="infoText">等待导入 ZIP</span>
     </div>
+
+    <div class="upload-area" id="uploadArea">
+        <i class="fas fa-file-archive"></i>
+        <div class="label">点击导入一个 ZIP 文件</div>
+        <div class="sub">每次选一个即可，可连续导入多个 ZIP 自动累加图片</div>
+        <input type="file" id="fileInput" accept=".zip">
+    </div>
+
+    <div class="parts-box" id="partsBox" style="display:none;">
+        <div class="parts-title">已导入的 ZIP：</div>
+        <ul id="partsList"></ul>
+        <button class="clear-btn" id="clearBtn">清空全部</button>
+    </div>
+
+    <div id="errorArea"></div>
+
     <div id="imageGrid" class="image-grid">
-        <div class="loading" style="grid-column:1/-1;">
-            <i class="fas fa-spinner spinner"></i>
-            正在下载并解析 ZIP 文件，请稍候...
-        </div>
+        <div class="empty-hint"><i class="fas fa-images"></i> 导入 ZIP 后，图片会列在这里</div>
     </div>
 </div>
 
@@ -339,396 +364,409 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
 
 <script>
-    (function() {
-        // ============================================================
-        // ✅ 配置区：多个 ZIP 链接数组
-        // 以后要加图片，就打包成新 ZIP，把链接追加到这个数组里即可
-        // ============================================================
-        var ZIP_URLS = [
-            'https://lz0.qaiu.top/d/lz/iMlXC4aufsve@b9yy',
-'https://lz0.qaiu.top/d/lz/ijXj64f0ktsh@aqzi',
-'https://lz0.qaiu.top/d/lz/iCq5H4g7rheb@gpou',
-            // 在这里继续加，用逗号分隔，例如：
-             'https://lz0.qaiu.top/d/lz/iRMgZ4ga9lta@1yqb'
-            // 'https://example.com/more.zip',
-        ];
-        // ============================================================
+(function() {
+    var IMAGE_EXT = /\.(jpg|jpeg|png|gif|webp|bmp|svg|ico|avif)$/i;
 
-        var grid = document.getElementById('imageGrid');
-        var infoText = document.getElementById('infoText');
+    var grid = document.getElementById('imageGrid');
+    var infoText = document.getElementById('infoText');
+    var uploadArea = document.getElementById('uploadArea');
+    var fileInput = document.getElementById('fileInput');
+    var partsBox = document.getElementById('partsBox');
+    var partsList = document.getElementById('partsList');
+    var clearBtn = document.getElementById('clearBtn');
+    var errorArea = document.getElementById('errorArea');
+    var navBack = document.getElementById('navBack');
 
-        // 查看器元素
-        var overlay = document.getElementById('viewerOverlay');
-        var wrapper = document.getElementById('viewerWrapper');
-        var container = document.getElementById('imageContainer');
-        var viewerImg = document.getElementById('viewerImage');
-        var viewerCounter = document.getElementById('viewerCounter');
-        var viewerClose = document.getElementById('viewerClose');
-        var viewerPrev = document.getElementById('viewerPrev');
-        var viewerNext = document.getElementById('viewerNext');
+    // 查看器
+    var overlay = document.getElementById('viewerOverlay');
+    var wrapper = document.getElementById('viewerWrapper');
+    var container = document.getElementById('imageContainer');
+    var viewerImg = document.getElementById('viewerImage');
+    var viewerCounter = document.getElementById('viewerCounter');
+    var viewerClose = document.getElementById('viewerClose');
+    var viewerPrev = document.getElementById('viewerPrev');
+    var viewerNext = document.getElementById('viewerNext');
 
-        var imageItems = [];
-        var currentIndex = 0;
+    var imageItems = [];      // { name, url, zipName }
+    var importedZips = [];    // { name, size, imageCount }
+    var currentIndex = 0;
 
-        // ============================================================
-        // 变换状态（缩放 + 平移）
-        // ============================================================
-        var state = {
-            scale: 1,
-            translateX: 0,
-            translateY: 0
-        };
-        var minScale = 1;
-        var maxScale = 5;
+    // ============================================================
+    // 变换状态（缩放 + 平移）
+    // ============================================================
+    var state = { scale: 1, translateX: 0, translateY: 0 };
+    var minScale = 1;
+    var maxScale = 5;
 
-        var tempState = {
-            scale: 1,
-            translateX: 0,
-            translateY: 0
-        };
-        var isInteracting = false;
+    function applyTransform() {
+        viewerImg.style.transform = 'translate(' + state.translateX + 'px, ' + state.translateY + 'px) scale(' + state.scale + ')';
+    }
 
-        function applyTransform() {
-            var s = isInteracting ? tempState : state;
-            viewerImg.style.transform = 'translate(' + s.translateX + 'px, ' + s.translateY + 'px) scale(' + s.scale + ')';
-        }
+    function resetTransform() {
+        state.scale = 1;
+        state.translateX = 0;
+        state.translateY = 0;
+        applyTransform();
+    }
 
-        function resetTransform() {
-            state.scale = 1;
+    function clampTransform() {
+        if (state.scale < minScale) state.scale = minScale;
+        if (state.scale > maxScale) state.scale = maxScale;
+        if (state.scale <= 1.01) {
             state.translateX = 0;
             state.translateY = 0;
-            isInteracting = false;
-            applyTransform();
+        }
+    }
+
+    function escapeHtml(s) {
+        return String(s).replace(/[&<>"']/g, function(c) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+    }
+
+    function formatSize(bytes) {
+        if (bytes >= 1024 * 1024) return (bytes / 1024 / 1024).toFixed(2) + ' MB';
+        if (bytes >= 1024) return (bytes / 1024).toFixed(1) + ' KB';
+        return bytes + ' B';
+    }
+
+    function showError(title, detail) {
+        var box = document.createElement('div');
+        box.className = 'error-box';
+        box.innerHTML = '<b>❌ ' + escapeHtml(title) + '</b>\n' + escapeHtml(detail || '');
+        errorArea.innerHTML = '';
+        errorArea.appendChild(box);
+    }
+
+    function renderParts() {
+        if (importedZips.length === 0) {
+            partsBox.style.display = 'none';
+            return;
+        }
+        partsBox.style.display = 'block';
+        var html = '';
+        importedZips.forEach(function(z) {
+            html += '<li><span>' + escapeHtml(z.name) + ' <span style="color:#5a7a9f;font-size:0.65rem;">(' + z.imageCount + '张)</span></span><span class="size">' + formatSize(z.size) + '</span></li>';
+        });
+        partsList.innerHTML = html;
+    }
+
+    // ============================================================
+    // 导入单个 ZIP（可反复累加）
+    // ============================================================
+    uploadArea.addEventListener('click', function() { fileInput.click(); });
+
+    fileInput.addEventListener('change', function(e) {
+        var file = e.target.files[0];
+        if (!file) return;
+        fileInput.value = '';
+        importOneZip(file);
+    });
+
+    clearBtn.addEventListener('click', function() {
+        imageItems.forEach(function(item) {
+            if (item.url && item.url.indexOf('blob:') === 0) URL.revokeObjectURL(item.url);
+        });
+        imageItems = [];
+        importedZips = [];
+        errorArea.innerHTML = '';
+        renderParts();
+        renderGrid();
+        infoText.textContent = '等待导入 ZIP';
+    });
+
+    function importOneZip(file) {
+        if (typeof JSZip === 'undefined') {
+            showError('JSZip 库未加载', '请检查网络后刷新。');
+            return;
         }
 
-        function clampTransform() {
-            if (state.scale < minScale) state.scale = minScale;
-            if (state.scale > maxScale) state.scale = maxScale;
-            if (state.scale <= 1.01) {
-                state.translateX = 0;
-                state.translateY = 0;
-            }
+        var dup = importedZips.some(function(z) { return z.name === file.name; });
+        if (dup) {
+            showError('重复 ZIP', '已经导入过 ' + file.name + '，请换一个。');
+            return;
         }
 
-        // ============================================================
-        // 核心：并行加载多个 ZIP，合并所有图片
-        // ============================================================
-        function loadAllZips() {
-            if (typeof JSZip === 'undefined') {
-                grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:3rem 1rem;color:#ff6b6b;">'
-                    + '<i class="fas fa-exclamation-circle" style="font-size:2.5rem;display:block;margin-bottom:1rem;"></i>'
-                    + '<p>JSZip 库加载失败，请检查网络后刷新页面。</p></div>';
-                infoText.textContent = '❌ JSZip 未加载';
-                return;
-            }
+        errorArea.innerHTML = '';
+        infoText.textContent = '读取 ' + file.name + '...';
+        grid.innerHTML = '<div class="empty-hint"><i class="fas fa-spinner fa-spin"></i> 正在解压 ' + escapeHtml(file.name) + '，请稍候...</div>';
 
-            if (!ZIP_URLS || ZIP_URLS.length === 0) {
-                grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:3rem 1rem;color:#ff6b6b;">'
-                    + '<p>没有配置任何 ZIP 链接，请在 ZIP_URLS 数组中添加。</p></div>';
-                infoText.textContent = '⚠️ 未配置 ZIP';
-                return;
-            }
-
-            infoText.textContent = '准备加载 ' + ZIP_URLS.length + ' 个 ZIP...';
-
-            // 每个 ZIP 独立处理，返回 { zipName, images: [...] }，最终扁平化合并
-            var tasks = ZIP_URLS.map(function(url, idx) {
-                return loadSingleZip(url, idx);
-            });
-
-            Promise.all(tasks)
-                .then(function(results) {
-                    // 合并所有 ZIP 中的图片
-                    var allImages = [];
-                    results.forEach(function(res) {
-                        if (res && res.images) {
-                            allImages = allImages.concat(res.images);
-                        }
-                    });
-
-                    if (allImages.length === 0) {
-                        throw new Error('所有 ZIP 中均未找到图片文件');
-                    }
-
-                    imageItems = allImages;
-                    renderGrid(imageItems);
-                    infoText.textContent = '✅ 共 ' + imageItems.length + ' 张图片（来自 ' + ZIP_URLS.length + ' 个 ZIP）';
-                })
-                .catch(function(err) {
-                    console.error(err);
-                    grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:3rem 1rem;color:#ff6b6b;">'
-                        + '<i class="fas fa-exclamation-circle" style="font-size:2.5rem;display:block;margin-bottom:1rem;"></i>'
-                        + '<p>加载失败：' + (err.message || '未知错误') + '</p></div>';
-                    infoText.textContent = '❌ 加载失败';
-                });
-        }
-
-        // 单个 ZIP 下载 + 解压 + 提取图片 blob URL
-        function loadSingleZip(url, idx) {
-            return fetch(url)
-                .then(function(response) {
-                    if (!response.ok) throw new Error('ZIP[' + (idx+1) + '] HTTP ' + response.status);
-                    return response.arrayBuffer();
-                })
-                .then(function(buffer) { return JSZip.loadAsync(buffer); })
+        var reader = new FileReader();
+        reader.onerror = function() {
+            showError('文件读取失败', file.name);
+            infoText.textContent = '❌ 读取失败';
+        };
+        reader.onload = function(ev) {
+            JSZip.loadAsync(ev.target.result)
                 .then(function(zip) {
-                    var imageFiles = [];
-                    zip.forEach(function(path, file) {
-                        var name = file.name.toLowerCase();
-                        // 跳过目录、跳过 macOS 的 __MACOSX 杂物
-                        if (file.dir) return;
-                        if (name.indexOf('__macosx') !== -1) return;
-                        if (/\.(jpg|jpeg|png|gif|webp|bmp|svg|ico)$/.test(name)) {
-                            imageFiles.push(file);
-                        }
+                    var entries = [];
+                    zip.forEach(function(path, entry) {
+                        if (entry.dir) return;
+                        var low = path.toLowerCase();
+                        if (low.indexOf('__macosx') !== -1) return;
+                        if (IMAGE_EXT.test(low)) entries.push(entry);
                     });
-                    if (imageFiles.length === 0) {
-                        console.warn('ZIP[' + (idx+1) + '] 中没有图片，已跳过');
-                        return { zipIndex: idx, images: [] };
+                    if (entries.length === 0) {
+                        throw new Error('这个 ZIP 里没有图片文件（支持 jpg/png/gif/webp/bmp/svg 等）');
                     }
-                    return Promise.all(imageFiles.map(function(file) {
-                        return file.async('blob').then(function(blob) {
+                    return Promise.all(entries.map(function(entry) {
+                        return entry.async('blob').then(function(blob) {
+                            var name = entry.name.split('/').pop();
                             return {
-                                name: file.name.split('/').pop(), // 只显示文件名，不显示内部路径
-                                url: URL.createObjectURL(blob)
+                                name: name,
+                                url: URL.createObjectURL(blob),
+                                zipName: file.name
                             };
                         });
-                    })).then(function(images) {
-                        return { zipIndex: idx, images: images };
+                    }));
+                })
+                .then(function(newImages) {
+                    imageItems = imageItems.concat(newImages);
+                    importedZips.push({ name: file.name, size: file.size, imageCount: newImages.length });
+
+                    imageItems.sort(function(a, b) {
+                        return a.name.localeCompare(b.name, 'zh', { numeric: true });
                     });
+
+                    renderParts();
+                    renderGrid();
+                    infoText.textContent = importedZips.length + ' 个 ZIP，共 ' + imageItems.length + ' 张图片';
                 })
                 .catch(function(err) {
-                    console.error('ZIP[' + (idx+1) + '] 加载失败:', err);
-                    // 单个 ZIP 失败不影响其他 ZIP，返回空，继续合并
-                    return { zipIndex: idx, images: [], error: err.message };
+                    showError('解压失败: ' + file.name, (err && err.message || 'unknown') + '\n' + (err && err.stack || ''));
+                    infoText.textContent = '❌ 解压失败';
+                    renderGrid();
                 });
-        }
+        };
+        reader.readAsArrayBuffer(file);
+    }
 
-        // ============================================================
-        // 网格渲染（5列，不足补空位）
-        // ============================================================
-        function renderGrid(images) {
-            grid.innerHTML = '';
-            images.forEach(function(item, index) {
-                var div = document.createElement('div');
-                div.className = 'img-item';
-                var img = document.createElement('img');
-                img.src = item.url;
-                img.alt = item.name;
-                img.loading = 'lazy';
-                var nameSpan = document.createElement('div');
-                nameSpan.className = 'file-name';
-                nameSpan.textContent = item.name;
-                div.appendChild(img);
-                div.appendChild(nameSpan);
-                div.addEventListener('click', function() { openViewer(index); });
-                grid.appendChild(div);
-            });
-            var rem = images.length % 5;
-            if (rem !== 0) {
-                for (var i = 0; i < 5 - rem; i++) {
-                    var empty = document.createElement('div');
-                    empty.className = 'empty-item';
-                    empty.textContent = '📷';
-                    grid.appendChild(empty);
-                }
+    // ============================================================
+    // 网格渲染（5列，不足补空位）
+    // ============================================================
+    function renderGrid() {
+        if (imageItems.length === 0) {
+            grid.innerHTML = '<div class="empty-hint"><i class="fas fa-images"></i> 导入 ZIP 后，图片会列在这里</div>';
+            return;
+        }
+        grid.innerHTML = '';
+        imageItems.forEach(function(item, index) {
+            var div = document.createElement('div');
+            div.className = 'img-item';
+            var img = document.createElement('img');
+            img.src = item.url;
+            img.alt = item.name;
+            img.loading = 'lazy';
+            var nameSpan = document.createElement('div');
+            nameSpan.className = 'file-name';
+            nameSpan.textContent = item.name;
+            div.appendChild(img);
+            div.appendChild(nameSpan);
+            div.addEventListener('click', function() { openViewer(index); });
+            grid.appendChild(div);
+        });
+        var rem = imageItems.length % 5;
+        if (rem !== 0) {
+            for (var i = 0; i < 5 - rem; i++) {
+                var empty = document.createElement('div');
+                empty.className = 'empty-item';
+                empty.textContent = '📷';
+                grid.appendChild(empty);
             }
         }
+    }
 
-        // ============================================================
-        // 查看器控制
-        // ============================================================
-        function openViewer(index) {
-            if (imageItems.length === 0) return;
-            currentIndex = index;
-            resetTransform();
-            updateViewerImage();
-            overlay.classList.add('active');
-            document.body.style.overflow = 'hidden';
-        }
+    // ============================================================
+    // 查看器
+    // ============================================================
+    function openViewer(index) {
+        if (imageItems.length === 0) return;
+        currentIndex = index;
+        resetTransform();
+        updateViewerImage();
+        overlay.classList.add('active');
+        document.body.style.overflow = 'hidden';
+    }
 
-        function closeViewer() {
-            overlay.classList.remove('active');
-            document.body.style.overflow = '';
-            resetTransform();
-        }
+    function closeViewer() {
+        overlay.classList.remove('active');
+        document.body.style.overflow = '';
+        resetTransform();
+    }
 
-        function updateViewerImage() {
-            var item = imageItems[currentIndex];
-            viewerImg.src = item.url;
-            viewerImg.alt = item.name;
-            viewerCounter.textContent = (currentIndex + 1) + ' / ' + imageItems.length;
-            resetTransform();
-        }
+    function updateViewerImage() {
+        var item = imageItems[currentIndex];
+        viewerImg.src = item.url;
+        viewerImg.alt = item.name;
+        viewerCounter.textContent = (currentIndex + 1) + ' / ' + imageItems.length;
+        resetTransform();
+    }
 
-        function prevImage() {
-            if (imageItems.length === 0) return;
-            currentIndex = (currentIndex - 1 + imageItems.length) % imageItems.length;
-            updateViewerImage();
-        }
+    function prevImage() {
+        if (imageItems.length === 0) return;
+        currentIndex = (currentIndex - 1 + imageItems.length) % imageItems.length;
+        updateViewerImage();
+    }
 
-        function nextImage() {
-            if (imageItems.length === 0) return;
-            currentIndex = (currentIndex + 1) % imageItems.length;
-            updateViewerImage();
-        }
+    function nextImage() {
+        if (imageItems.length === 0) return;
+        currentIndex = (currentIndex + 1) % imageItems.length;
+        updateViewerImage();
+    }
 
-        // ============================================================
-        // 鼠标滚轮缩放
-        // ============================================================
-        viewerImg.addEventListener('wheel', function(e) {
-            e.preventDefault();
-            var delta = e.deltaY > 0 ? -0.15 : 0.15;
-            var newScale = Math.min(maxScale, Math.max(minScale, state.scale + delta));
-            state.scale = newScale;
+    // ============================================================
+    // 鼠标滚轮缩放
+    // ============================================================
+    viewerImg.addEventListener('wheel', function(e) {
+        e.preventDefault();
+        var delta = e.deltaY > 0 ? -0.15 : 0.15;
+        var newScale = Math.min(maxScale, Math.max(minScale, state.scale + delta));
+        state.scale = newScale;
+        clampTransform();
+        applyTransform();
+    }, { passive: false });
+
+    // ============================================================
+    // 鼠标拖拽平移
+    // ============================================================
+    var isDragging = false;
+    var dragStartX = 0, dragStartY = 0;
+    var dragStartTranslateX = 0, dragStartTranslateY = 0;
+
+    container.addEventListener('mousedown', function(e) {
+        if (state.scale <= 1.01) return;
+        isDragging = true;
+        dragStartX = e.clientX;
+        dragStartY = e.clientY;
+        dragStartTranslateX = state.translateX;
+        dragStartTranslateY = state.translateY;
+        container.style.cursor = 'grabbing';
+        e.preventDefault();
+    });
+
+    document.addEventListener('mousemove', function(e) {
+        if (!isDragging) return;
+        var dx = e.clientX - dragStartX;
+        var dy = e.clientY - dragStartY;
+        state.translateX = dragStartTranslateX + dx;
+        state.translateY = dragStartTranslateY + dy;
+        applyTransform();
+    });
+
+    document.addEventListener('mouseup', function() {
+        if (isDragging) {
+            isDragging = false;
+            container.style.cursor = 'grab';
             clampTransform();
             applyTransform();
-        }, { passive: false });
+        }
+    });
 
-        // ============================================================
-        // 鼠标拖拽平移
-        // ============================================================
-        var isDragging = false;
-        var dragStartX = 0, dragStartY = 0;
-        var dragStartTranslateX = 0, dragStartTranslateY = 0;
+    // ============================================================
+    // 触摸事件（双指缩放 + 单指拖拽）
+    // ============================================================
+    var touchStartDist = 0;
+    var touchStartScale = 1;
+    var touchStartTranslateX = 0;
+    var touchStartTranslateY = 0;
+    var isTouchDragging = false;
+    var lastTouchX = 0, lastTouchY = 0;
 
-        container.addEventListener('mousedown', function(e) {
-            if (state.scale <= 1.01) return;
-            isDragging = true;
-            dragStartX = e.clientX;
-            dragStartY = e.clientY;
-            dragStartTranslateX = state.translateX;
-            dragStartTranslateY = state.translateY;
-            container.style.cursor = 'grabbing';
-            e.preventDefault();
-        });
-
-        document.addEventListener('mousemove', function(e) {
-            if (!isDragging) return;
-            var dx = e.clientX - dragStartX;
-            var dy = e.clientY - dragStartY;
-            state.translateX = dragStartTranslateX + dx;
-            state.translateY = dragStartTranslateY + dy;
-            applyTransform();
-        });
-
-        document.addEventListener('mouseup', function() {
-            if (isDragging) {
-                isDragging = false;
-                container.style.cursor = 'grab';
-                clampTransform();
-                applyTransform();
-            }
-        });
-
-        // ============================================================
-        // 触摸事件（双指缩放 + 单指拖拽）
-        // ============================================================
-        var touches = [];
-        var touchStartDist = 0;
-        var touchStartScale = 1;
-        var touchStartTranslateX = 0;
-        var touchStartTranslateY = 0;
-        var isTouchDragging = false;
-        var lastTouchX = 0, lastTouchY = 0;
-
-        container.addEventListener('touchstart', function(e) {
-            var t = e.touches;
-            if (t.length === 1) {
-                if (state.scale > 1.01) {
-                    isTouchDragging = true;
-                    lastTouchX = t[0].clientX;
-                    lastTouchY = t[0].clientY;
-                    touchStartTranslateX = state.translateX;
-                    touchStartTranslateY = state.translateY;
-                }
-            } else if (t.length === 2) {
-                isTouchDragging = false;
-                var dx = t[0].clientX - t[1].clientX;
-                var dy = t[0].clientY - t[1].clientY;
-                touchStartDist = Math.sqrt(dx * dx + dy * dy);
-                touchStartScale = state.scale;
+    container.addEventListener('touchstart', function(e) {
+        var t = e.touches;
+        if (t.length === 1) {
+            if (state.scale > 1.01) {
+                isTouchDragging = true;
+                lastTouchX = t[0].clientX;
+                lastTouchY = t[0].clientY;
                 touchStartTranslateX = state.translateX;
                 touchStartTranslateY = state.translateY;
             }
-            e.preventDefault();
-        }, { passive: false });
-
-        container.addEventListener('touchmove', function(e) {
-            var t = e.touches;
-            if (t.length === 1 && isTouchDragging) {
-                var dx = t[0].clientX - lastTouchX;
-                var dy = t[0].clientY - lastTouchY;
-                state.translateX = touchStartTranslateX + dx;
-                state.translateY = touchStartTranslateY + dy;
-                applyTransform();
-                e.preventDefault();
-            } else if (t.length === 2) {
-                var dx = t[0].clientX - t[1].clientX;
-                var dy = t[0].clientY - t[1].clientY;
-                var dist = Math.sqrt(dx * dx + dy * dy);
-                var scaleFactor = dist / touchStartDist;
-                var newScale = Math.min(maxScale, Math.max(minScale, touchStartScale * scaleFactor));
-                state.scale = newScale;
-                applyTransform();
-                e.preventDefault();
-            }
-        }, { passive: false });
-
-        container.addEventListener('touchend', function(e) {
+        } else if (t.length === 2) {
             isTouchDragging = false;
-            clampTransform();
+            var dx = t[0].clientX - t[1].clientX;
+            var dy = t[0].clientY - t[1].clientY;
+            touchStartDist = Math.sqrt(dx * dx + dy * dy);
+            touchStartScale = state.scale;
+            touchStartTranslateX = state.translateX;
+            touchStartTranslateY = state.translateY;
+        }
+        e.preventDefault();
+    }, { passive: false });
+
+    container.addEventListener('touchmove', function(e) {
+        var t = e.touches;
+        if (t.length === 1 && isTouchDragging) {
+            var dx = t[0].clientX - lastTouchX;
+            var dy = t[0].clientY - lastTouchY;
+            state.translateX = touchStartTranslateX + dx;
+            state.translateY = touchStartTranslateY + dy;
             applyTransform();
             e.preventDefault();
-        }, { passive: false });
-
-        // ============================================================
-        // 双击放大/还原
-        // ============================================================
-        container.addEventListener('dblclick', function(e) {
-            e.preventDefault();
-            if (state.scale <= 1.05) {
-                state.scale = 2.5;
-                state.translateX = 0;
-                state.translateY = 0;
-            } else {
-                state.scale = 1;
-                state.translateX = 0;
-                state.translateY = 0;
-            }
+        } else if (t.length === 2) {
+            var dx = t[0].clientX - t[1].clientX;
+            var dy = t[0].clientY - t[1].clientY;
+            var dist = Math.sqrt(dx * dx + dy * dy);
+            var scaleFactor = dist / touchStartDist;
+            var newScale = Math.min(maxScale, Math.max(minScale, touchStartScale * scaleFactor));
+            state.scale = newScale;
             applyTransform();
+            e.preventDefault();
+        }
+    }, { passive: false });
+
+    container.addEventListener('touchend', function(e) {
+        isTouchDragging = false;
+        clampTransform();
+        applyTransform();
+        e.preventDefault();
+    }, { passive: false });
+
+    // ============================================================
+    // 双击放大/还原
+    // ============================================================
+    container.addEventListener('dblclick', function(e) {
+        e.preventDefault();
+        if (state.scale <= 1.05) {
+            state.scale = 2.5;
+            state.translateX = 0;
+            state.translateY = 0;
+        } else {
+            state.scale = 1;
+            state.translateX = 0;
+            state.translateY = 0;
+        }
+        applyTransform();
+    });
+
+    // ============================================================
+    // 按钮事件
+    // ============================================================
+    viewerClose.addEventListener('click', closeViewer);
+    viewerPrev.addEventListener('click', function(e) { e.stopPropagation(); prevImage(); });
+    viewerNext.addEventListener('click', function(e) { e.stopPropagation(); nextImage(); });
+
+    overlay.addEventListener('click', function(e) {
+        if (e.target === overlay || e.target === wrapper) closeViewer();
+    });
+
+    navBack.addEventListener('click', function() {
+        window.location.href = 'index.html';
+    });
+
+    document.addEventListener('keydown', function(e) {
+        if (!overlay.classList.contains('active')) return;
+        if (e.key === 'Escape') { closeViewer(); }
+        else if (e.key === 'ArrowLeft') { e.preventDefault(); prevImage(); }
+        else if (e.key === 'ArrowRight') { e.preventDefault(); nextImage(); }
+    });
+
+    window.addEventListener('beforeunload', function() {
+        imageItems.forEach(function(item) {
+            if (item.url && item.url.indexOf('blob:') === 0) URL.revokeObjectURL(item.url);
         });
-
-        // ============================================================
-        // 按钮事件
-        // ============================================================
-        viewerClose.addEventListener('click', closeViewer);
-        viewerPrev.addEventListener('click', function(e) { e.stopPropagation(); prevImage(); });
-        viewerNext.addEventListener('click', function(e) { e.stopPropagation(); nextImage(); });
-
-        overlay.addEventListener('click', function(e) {
-            if (e.target === overlay || e.target === wrapper) closeViewer();
-        });
-
-        document.addEventListener('keydown', function(e) {
-            if (!overlay.classList.contains('active')) return;
-            if (e.key === 'Escape') { closeViewer(); }
-            else if (e.key === 'ArrowLeft') { e.preventDefault(); prevImage(); }
-            else if (e.key === 'ArrowRight') { e.preventDefault(); nextImage(); }
-        });
-
-        // ============================================================
-        // 启动
-        // ============================================================
-        loadAllZips();
-
-        window.addEventListener('beforeunload', function() {
-            imageItems.forEach(function(item) {
-                if (item.url && item.url.startsWith('blob:')) URL.revokeObjectURL(item.url);
-            });
-        });
-
-    })();
+    });
+})();
 </script>
 </body>
 </html>
