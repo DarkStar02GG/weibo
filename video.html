@@ -3,303 +3,76 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>🎬 视频</title>
+    <title>🎬 多 ZIP 视频播放</title>
+
+    <!-- JSZip：cdnjs + 国内兜底 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script>
+        if (typeof JSZip === 'undefined') {
+            document.write('<script src="https://cdn.staticfile.net/jszip/3.10.1/jszip.min.js"><\/script>');
+        }
+    </script>
+
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
-        body {
-            background: #0f1a2e;
-            min-height: 100vh;
-            font-family: system-ui, -apple-system, sans-serif;
-            color: #e8edf5;
-            -webkit-tap-highlight-color: transparent;
-        }
-
-        .nav-bar {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 0.8rem 1.2rem;
-            background: rgba(255,255,255,0.04);
-            backdrop-filter: blur(10px);
-            -webkit-backdrop-filter: blur(10px);
-            border-bottom: 1px solid rgba(255,255,255,0.06);
-            position: sticky;
-            top: 0;
-            z-index: 10;
-            flex-wrap: wrap;
-            gap: 8px;
-        }
-        .nav-bar .back-link {
-            color: #8ba0c9;
-            text-decoration: none;
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            font-size: 0.9rem;
-            padding: 4px 12px;
-            border-radius: 40px;
-            transition: 0.2s;
-            cursor: pointer;
-        }
-        .nav-bar .back-link:active { background: rgba(255,255,255,0.08); }
-        .nav-bar .title {
-            font-size: 1.1rem;
-            font-weight: 600;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        }
+        body { background: #0f1a2e; min-height: 100vh; font-family: system-ui, -apple-system, sans-serif; color: #e8edf5; -webkit-tap-highlight-color: transparent; }
+        .nav-bar { display: flex; justify-content: space-between; align-items: center; padding: 0.8rem 1.2rem; background: rgba(255,255,255,0.04); backdrop-filter: blur(10px); border-bottom: 1px solid rgba(255,255,255,0.06); position: sticky; top: 0; z-index: 10; flex-wrap: wrap; gap: 8px; }
+        .nav-bar .title { font-size: 1.1rem; font-weight: 600; display: flex; align-items: center; gap: 8px; }
         .nav-bar .title i { color: #ff6b6b; }
-        .nav-bar .info {
-            font-size: 0.8rem;
-            color: #5a7a9f;
-        }
-
-        /* ===== 列表模式 ===== */
+        .nav-bar .info { font-size: 0.8rem; color: #5a7a9f; }
         #listMode { padding: 1.5rem; max-width: 1000px; margin: 0 auto; }
-        .video-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-            gap: 1.2rem;
-            margin-bottom: 1.5rem;
-        }
-        .video-card {
-            background: rgba(255,255,255,0.04);
-            border-radius: 16px;
-            overflow: hidden;
-            border: 1px solid rgba(255,255,255,0.06);
-            transition: 0.2s ease;
-            cursor: pointer;
-            touch-action: manipulation;
-        }
-        .video-card:active {
-            transform: scale(0.96);
-            background: rgba(255,255,255,0.08);
-        }
-        .video-card .thumb {
-            width: 100%;
-            aspect-ratio: 16 / 9;
-            background: rgba(255,255,255,0.04);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 2.8rem;
-            color: #ff6b6b;
-            position: relative;
-        }
-        .video-card .thumb .play-icon {
-            position: absolute;
-            font-size: 2.8rem;
-            color: rgba(255,255,255,0.7);
-            text-shadow: 0 2px 20px rgba(0,0,0,0.6);
-        }
+
+        .upload-area { background: rgba(255,255,255,0.04); border: 1px dashed rgba(255,255,255,0.15); border-radius: 16px; padding: 1.5rem 1.2rem; text-align: center; margin-bottom: 1rem; cursor: pointer; transition: 0.2s; }
+        .upload-area:active { background: rgba(255,255,255,0.08); }
+        .upload-area i { font-size: 2.2rem; color: #4ecdc4; display: block; margin-bottom: 0.6rem; }
+        .upload-area .label { font-size: 0.95rem; color: #c8d6e5; }
+        .upload-area .sub { font-size: 0.7rem; color: #5a7a9f; margin-top: 0.4rem; }
+        .upload-area input { display: none; }
+
+        .parts-box { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); border-radius: 12px; padding: 0.8rem 1rem; margin-bottom: 1.2rem; font-size: 0.75rem; color: #8ba0c9; }
+        .parts-box .parts-title { color: #c8d6e5; font-weight: 500; margin-bottom: 0.4rem; }
+        .parts-box ul { list-style: none; padding-left: 0; }
+        .parts-box li { display: flex; justify-content: space-between; align-items: center; padding: 0.25rem 0; border-bottom: 1px dashed rgba(255,255,255,0.05); word-break: break-all; }
+        .parts-box li:last-child { border-bottom: none; }
+        .parts-box .size { color: #5a7a9f; font-size: 0.65rem; }
+        .parts-box .clear-btn { margin-top: 0.6rem; background: rgba(255,107,107,0.15); border: 1px solid rgba(255,107,107,0.3); color: #ff9b9b; padding: 0.35rem 0.8rem; border-radius: 20px; font-size: 0.7rem; cursor: pointer; }
+        .parts-box .clear-btn:active { background: rgba(255,107,107,0.3); }
+
+        .video-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 1.2rem; }
+        .video-card { background: rgba(255,255,255,0.04); border-radius: 16px; overflow: hidden; border: 1px solid rgba(255,255,255,0.06); transition: 0.2s ease; cursor: pointer; touch-action: manipulation; }
+        .video-card:active { transform: scale(0.96); background: rgba(255,255,255,0.08); }
+        .video-card .thumb { width: 100%; aspect-ratio: 16 / 9; background: rgba(255,255,255,0.04); display: flex; align-items: center; justify-content: center; font-size: 2.8rem; color: #ff6b6b; position: relative; }
+        .video-card .thumb .play-icon { position: absolute; font-size: 2.8rem; color: rgba(255,255,255,0.7); text-shadow: 0 2px 20px rgba(0,0,0,0.6); }
         .video-card .info { padding: 0.7rem 0.9rem 0.9rem; }
-        .video-card .info .name {
-            font-weight: 500;
-            font-size: 0.85rem;
-            line-height: 1.3;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            color: #c8d6e5;
-        }
-        .video-card .info .meta {
-            font-size: 0.6rem;
-            color: #5a7a9f;
-        }
-        .empty-hint {
-            grid-column: 1 / -1;
-            text-align: center;
-            padding: 3rem 1rem;
-            color: #4a6a8f;
-        }
-        .empty-hint i {
-            font-size: 2.5rem;
-            display: block;
-            margin-bottom: 0.8rem;
-            opacity: 0.4;
-        }
+        .video-card .info .name { font-weight: 500; font-size: 0.85rem; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #c8d6e5; }
+        .video-card .info .meta { font-size: 0.6rem; color: #5a7a9f; }
+        .empty-hint { grid-column: 1 / -1; text-align: center; padding: 2rem 1rem; color: #4a6a8f; }
+        .empty-hint i { font-size: 2.5rem; display: block; margin-bottom: 0.8rem; opacity: 0.4; }
+        .error-box { grid-column: 1 / -1; background: rgba(255,107,107,0.1); border: 1px solid rgba(255,107,107,0.3); border-radius: 12px; padding: 1rem; color: #ff9b9b; font-size: 0.75rem; line-height: 1.6; word-break: break-all; white-space: pre-wrap; }
 
-        /* ===== 输入区域 ===== */
-        .input-area {
-            background: rgba(255,255,255,0.04);
-            border-radius: 16px;
-            padding: 1.2rem;
-            border: 1px solid rgba(255,255,255,0.06);
-        }
-        .input-area .row {
-            display: flex;
-            gap: 10px;
-            flex-wrap: wrap;
-        }
-        .input-area input {
-            flex: 1;
-            padding: 0.7rem 1rem;
-            border-radius: 12px;
-            border: 1px solid rgba(255,255,255,0.08);
-            background: rgba(255,255,255,0.05);
-            color: #e8edf5;
-            font-size: 0.9rem;
-            outline: none;
-            min-width: 200px;
-        }
-        .input-area input:focus { border-color: #ff6b6b; }
-        .input-area input::placeholder { color: #5a7a9f; }
-        .input-area button {
-            padding: 0.7rem 1.5rem;
-            border: none;
-            border-radius: 12px;
-            background: #ff6b6b;
-            color: #fff;
-            font-size: 0.9rem;
-            font-weight: 600;
-            cursor: pointer;
-            transition: 0.15s;
-            white-space: nowrap;
-        }
-        .input-area button:active { transform: scale(0.94); opacity: 0.8; }
-        .input-area .hint {
-            font-size: 0.7rem;
-            color: #5a7a9f;
-            margin-top: 0.6rem;
-        }
-        .input-area .hint code {
-            background: rgba(255,255,255,0.06);
-            padding: 0.1rem 0.5rem;
-            border-radius: 6px;
-            font-size: 0.65rem;
-            color: #8ba0c9;
-            word-break: break-all;
-        }
-
-        /* ===== 播放器模式 ===== */
-        #playerMode {
-            display: none;
-            max-width: 880px;
-            margin: 0 auto;
-            padding: 1rem 1.2rem 1.8rem;
-        }
+        #playerMode { display: none; max-width: 880px; margin: 0 auto; padding: 1rem 1.2rem 1.8rem; }
         #playerMode.active { display: block; }
-        .video-wrapper {
-            position: relative;
-            width: 100%;
-            padding-bottom: 56.25%;
-            background: #000;
-            border-radius: 16px;
-            overflow: hidden;
-        }
-        .video-wrapper video {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            border: 0;
-            outline: none;
-            background: #0a0a0a;
-            display: block;
-        }
-        .btn-turbo {
-            position: absolute;
-            top: 14px;
-            left: 14px;
-            z-index: 20;
-            background: rgba(0,0,0,0.65);
-            backdrop-filter: blur(8px);
-            border: 1px solid rgba(255,255,255,0.12);
-            color: #fff;
-            padding: 6px 14px;
-            border-radius: 40px;
-            font-size: 1rem;
-            font-weight: 700;
-            cursor: pointer;
-            transition: 0.2s;
-            display: flex;
-            align-items: center;
-            gap: 4px;
-            touch-action: manipulation;
-        }
+        .video-wrapper { position: relative; width: 100%; padding-bottom: 56.25%; background: #000; border-radius: 16px; overflow: hidden; }
+        .video-wrapper video { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: 0; outline: none; background: #0a0a0a; display: block; }
+        .btn-turbo { position: absolute; top: 14px; left: 14px; z-index: 20; background: rgba(0,0,0,0.65); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,0.12); color: #fff; padding: 6px 14px; border-radius: 40px; font-size: 1rem; font-weight: 700; cursor: pointer; transition: 0.2s; display: flex; align-items: center; gap: 4px; touch-action: manipulation; }
         .btn-turbo:active { transform: scale(0.92); }
-        .btn-turbo.active {
-            background: rgba(255,215,0,0.25);
-            border-color: #ffd93d;
-            color: #ffd93d;
-        }
-        .btn-turbo .dot {
-            width: 6px;
-            height: 6px;
-            border-radius: 50%;
-            background: #4a6a8f;
-            transition: 0.2s;
-            display: inline-block;
-        }
+        .btn-turbo.active { background: rgba(255,215,0,0.25); border-color: #ffd93d; color: #ffd93d; }
+        .btn-turbo .dot { width: 6px; height: 6px; border-radius: 50%; background: #4a6a8f; transition: 0.2s; display: inline-block; }
         .btn-turbo.active .dot { background: #ffd93d; box-shadow: 0 0 12px #ffd93d; }
         .btn-turbo .sub { font-size: 0.45rem; font-weight: 400; opacity: 0.5; }
-
-        .player-info {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-top: 0.8rem;
-            color: #c8d6e5;
-            flex-wrap: wrap;
-            gap: 6px;
-        }
-        .player-info .name { font-size: 0.9rem; font-weight: 500; }
-        .player-info .badge {
-            background: rgba(255,255,255,0.06);
-            padding: 0.15rem 0.8rem;
-            border-radius: 40px;
-            font-size: 0.65rem;
-            color: #8ba0c9;
-            border: 1px solid rgba(255,255,255,0.04);
-        }
-        .controls-bar {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            margin-top: 0.6rem;
-            padding: 0.3rem 0.6rem;
-            background: rgba(255,255,255,0.03);
-            border-radius: 60px;
-            border: 1px solid rgba(255,255,255,0.05);
-            flex-wrap: wrap;
-            justify-content: center;
-        }
-        .controls-bar label {
-            color: #8ba0c9;
-            font-size: 0.75rem;
-            display: flex;
-            align-items: center;
-            gap: 4px;
-        }
-        .controls-bar select {
-            background: rgba(255,255,255,0.08);
-            color: #e8edf5;
-            border: 1px solid rgba(255,255,255,0.1);
-            border-radius: 30px;
-            padding: 0.15rem 0.7rem;
-            font-size: 0.8rem;
-            cursor: pointer;
-            outline: none;
-        }
+        .player-info { display: flex; justify-content: space-between; align-items: center; margin-top: 0.8rem; color: #c8d6e5; flex-wrap: wrap; gap: 6px; }
+        .player-info .name { font-size: 0.9rem; font-weight: 500; word-break: break-all; }
+        .player-info .badge { background: rgba(255,255,255,0.06); padding: 0.15rem 0.8rem; border-radius: 40px; font-size: 0.65rem; color: #8ba0c9; border: 1px solid rgba(255,255,255,0.04); }
+        .controls-bar { display: flex; align-items: center; gap: 10px; margin-top: 0.6rem; padding: 0.3rem 0.6rem; background: rgba(255,255,255,0.03); border-radius: 60px; border: 1px solid rgba(255,255,255,0.05); flex-wrap: wrap; justify-content: center; }
+        .controls-bar label { color: #8ba0c9; font-size: 0.75rem; display: flex; align-items: center; gap: 4px; }
+        .controls-bar select { background: rgba(255,255,255,0.08); color: #e8edf5; border: 1px solid rgba(255,255,255,0.1); border-radius: 30px; padding: 0.15rem 0.7rem; font-size: 0.8rem; cursor: pointer; outline: none; }
         .controls-bar select option { background: #1a2639; color: #e8edf5; }
-        .speed-display {
-            color: #ffd93d;
-            font-weight: 500;
-            min-width: 36px;
-            text-align: center;
-            font-size: 0.85rem;
-        }
-        .status {
-            text-align: center;
-            margin-top: 0.4rem;
-            font-size: 0.75rem;
-            color: #5a7a9f;
-        }
+        .speed-display { color: #ffd93d; font-weight: 500; min-width: 36px; text-align: center; font-size: 0.85rem; }
+        .status { text-align: center; margin-top: 0.4rem; font-size: 0.75rem; color: #5a7a9f; }
         .status .ok { color: #51cf66; }
         .status .err { color: #ff6b6b; }
-
+        .back-link { color: #8ba0c9; text-decoration: none; display: flex; align-items: center; gap: 6px; font-size: 0.9rem; padding: 4px 12px; border-radius: 40px; transition: 0.2s; cursor: pointer; }
+        .back-link:active { background: rgba(255,255,255,0.08); }
         @media (max-width: 480px) {
             #listMode { padding: 0.8rem; }
             .video-grid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 0.8rem; }
@@ -308,45 +81,39 @@
             #playerMode { padding: 0.5rem 0.8rem 1.2rem; }
             .btn-turbo { top: 10px; left: 10px; padding: 4px 10px; font-size: 0.85rem; }
             .controls-bar { gap: 6px; padding: 0.2rem 0.4rem; }
-            .input-area .row { flex-direction: column; }
-            .input-area input { min-width: unset; }
-            .input-area button { width: 100%; }
         }
     </style>
 </head>
 <body>
 
 <div class="nav-bar">
-    <span class="back-link" id="navBack"><i class="fas fa-arrow-left"></i> <span id="navBackText">返回</span></span>
-    <span class="title"><i class="fas fa-video"></i> <span id="navTitle">视频列表</span></span>
-    <span class="info" id="navInfo">加载中...</span>
+    <span class="back-link" id="navBack" style="display:none;"><i class="fas fa-arrow-left"></i> <span id="navBackText">列表</span></span>
+    <span class="title"><i class="fas fa-video"></i> <span id="navTitle">多 ZIP 视频播放</span></span>
+    <span class="info" id="navInfo">等待导入 ZIP</span>
 </div>
 
-<!-- ===== 列表模式 ===== -->
 <div id="listMode">
-    <div class="video-grid" id="videoGrid">
-        <div class="empty-hint"><i class="fas fa-video"></i> 暂无视频</div>
+    <div class="upload-area" id="uploadArea">
+        <i class="fas fa-file-archive"></i>
+        <div class="label">点击导入一个 ZIP 文件</div>
+        <div class="sub">每次选一个即可，可连续导入多个 ZIP 自动累加视频</div>
+        <input type="file" id="fileInput" accept=".zip">
     </div>
 
-    <!-- 输入框 -->
-    <div class="input-area">
-        <div class="row">
-            <input type="text" id="videoUrlInput" placeholder="粘贴视频直链 或 蓝奏云链接">
-            <button id="playBtn">▶ 播放</button>
-        </div>
-        <div class="hint">
-            💡 直接粘贴 <code>https://xxx.mp4</code> 直链，或蓝奏云解析地址
-        </div>
+    <div class="parts-box" id="partsBox" style="display:none;">
+        <div class="parts-title">已导入的 ZIP：</div>
+        <ul id="partsList"></ul>
+        <button class="clear-btn" id="clearBtn">清空全部</button>
+    </div>
+
+    <div class="video-grid" id="videoGrid">
+        <div class="empty-hint"><i class="fas fa-video"></i> 导入 ZIP 后，视频会列在这里</div>
     </div>
 </div>
 
-<!-- ===== 播放器模式 ===== -->
 <div id="playerMode">
     <div class="video-wrapper">
-        <video id="videoPlayer" controls playsinline preload="metadata">
-            <source id="videoSource" src="" type="video/mp4">
-            您的浏览器不支持视频播放。
-        </video>
+        <video id="videoPlayer" controls playsinline preload="metadata"></video>
         <button class="btn-turbo" id="turboBtn"><span class="dot"></span> 3× <span class="sub">Turbo</span></button>
     </div>
     <div class="player-info">
@@ -362,7 +129,7 @@
             <option value="1.75">1.75×</option><option value="2.0">2.0×</option>
             <option value="2.5">2.5×</option><option value="3.0">3.0×</option>
         </select>
-        <span class="speed-display" id="speedDisplay">1.0×</span>
+        <span class="speed-display" id="speedDisplay">1.00×</span>
     </div>
     <div class="status" id="statusMsg"><i class="fas fa-check-circle ok"></i> 点击 3× 切换加速</div>
 </div>
@@ -371,35 +138,21 @@
 
 <script>
 (function() {
-    // ============================================================
-    // 📋 视频列表（直链数组，可自由增删）
-    // ============================================================
-    var videoList = [
-        'https://lz0.qaiu.top/d/lz/iE6F6419hzob@bb',
-        'https://lz0.qaiu.top/d/lz/idSt841dzloj@oo',
-        'https://lz0.qaiu.top/d/lz/i9PaH41e6k9a@dsjs',
-        'https://lz0.qaiu.top/d/lz/ife4H41gjwng@h36k',
-
-'https://lz0.qaiu.top/d/lz/iBHuH4anot8j@ca3m',
-
-'https://lz0.qaiu.top/d/lz/iwv6D4anulji@f2ro',
-
-'https://lz0.qaiu.top/d/lz/iiUUF4anulla@3m33',
-
-'https://lz0.qaiu.top/d/lz/ifwFn4f0kisb'
-    ];
-    // ============================================================
+    var VIDEO_EXT = /\.(mp4|webm|ogg|ogv|m4v|mov|mkv|avi|flv|3gp)$/i;
 
     var listMode = document.getElementById('listMode');
     var playerMode = document.getElementById('playerMode');
     var videoGrid = document.getElementById('videoGrid');
+    var uploadArea = document.getElementById('uploadArea');
+    var fileInput = document.getElementById('fileInput');
+    var partsBox = document.getElementById('partsBox');
+    var partsList = document.getElementById('partsList');
+    var clearBtn = document.getElementById('clearBtn');
     var navBack = document.getElementById('navBack');
     var navBackText = document.getElementById('navBackText');
     var navTitle = document.getElementById('navTitle');
     var navInfo = document.getElementById('navInfo');
-
     var video = document.getElementById('videoPlayer');
-    var source = document.getElementById('videoSource');
     var playerName = document.getElementById('playerName');
     var playerBadge = document.getElementById('playerBadge');
     var statusMsg = document.getElementById('statusMsg');
@@ -407,142 +160,207 @@
     var speedSelect = document.getElementById('speedSelect');
     var speedDisplay = document.getElementById('speedDisplay');
 
-    var input = document.getElementById('videoUrlInput');
-    var playBtn = document.getElementById('playBtn');
-
+    var videoList = [];       // 所有已解压视频的 { name, ext, url, zipName }
+    var importedZips = [];    // 已导入的 ZIP 名列表 { name, size, videoCount }
     var currentIndex = -1;
     var isTurboActive = false;
 
+    function showError(title, detail) {
+        var box = document.createElement('div');
+        box.className = 'error-box';
+        box.innerHTML = '<b>❌ ' + escapeHtml(title) + '</b>\n' + escapeHtml(detail || '');
+        videoGrid.prepend(box);
+    }
+
+    function escapeHtml(s) {
+        return String(s).replace(/[&<>"']/g, function(c) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+    }
+
+    function formatSize(bytes) {
+        if (bytes >= 1024 * 1024) return (bytes / 1024 / 1024).toFixed(2) + ' MB';
+        if (bytes >= 1024) return (bytes / 1024).toFixed(1) + ' KB';
+        return bytes + ' B';
+    }
+
+    function renderParts() {
+        if (importedZips.length === 0) {
+            partsBox.style.display = 'none';
+            return;
+        }
+        partsBox.style.display = 'block';
+        var html = '';
+        importedZips.forEach(function(z) {
+            html += '<li><span>' + escapeHtml(z.name) + ' <span style="color:#5a7a9f;font-size:0.65rem;">(' + z.videoCount + '个视频)</span></span><span class="size">' + formatSize(z.size) + '</span></li>';
+        });
+        partsList.innerHTML = html;
+    }
+
     // ============================================================
-    // 1. 渲染列表
+    // 导入单个 ZIP（可反复调用累加）
     // ============================================================
+    uploadArea.addEventListener('click', function() { fileInput.click(); });
+
+    fileInput.addEventListener('change', function(e) {
+        var file = e.target.files[0];
+        if (!file) return;
+        fileInput.value = '';
+        importOneZip(file);
+    });
+
+    clearBtn.addEventListener('click', function() {
+        // 释放 blob URL
+        videoList.forEach(function(item) {
+            if (item.url && item.url.indexOf('blob:') === 0) URL.revokeObjectURL(item.url);
+        });
+        videoList = [];
+        importedZips = [];
+        renderParts();
+        renderList();
+        navInfo.textContent = '等待导入 ZIP';
+    });
+
+    function importOneZip(file) {
+        if (typeof JSZip === 'undefined') {
+            showError('JSZip 库未加载', '请检查网络后刷新。');
+            return;
+        }
+
+        // 检查重名 ZIP
+        var dup = importedZips.some(function(z) { return z.name === file.name; });
+        if (dup) {
+            showError('重复 ZIP', '已经导入过 ' + file.name + '，请换一个。');
+            return;
+        }
+
+        navInfo.textContent = '读取 ' + file.name + '...';
+        videoGrid.innerHTML = '<div class="empty-hint"><i class="fas fa-spinner fa-spin"></i> 正在解压 ' + escapeHtml(file.name) + '，请稍候...</div>';
+
+        var reader = new FileReader();
+        reader.onerror = function() {
+            showError('文件读取失败', file.name);
+            navInfo.textContent = '❌ 读取失败';
+        };
+        reader.onload = function(ev) {
+            JSZip.loadAsync(ev.target.result)
+                .then(function(zip) {
+                    var entries = [];
+                    zip.forEach(function(path, entry) {
+                        if (entry.dir) return;
+                        var low = path.toLowerCase();
+                        if (low.indexOf('__macosx') !== -1) return;
+                        if (VIDEO_EXT.test(low)) entries.push(entry);
+                    });
+                    if (entries.length === 0) {
+                        throw new Error('这个 ZIP 里没有视频文件');
+                    }
+                    return Promise.all(entries.map(function(entry) {
+                        return entry.async('blob').then(function(blob) {
+                            var name = entry.name.split('/').pop();
+                            return {
+                                name: name,
+                                ext: (name.split('.').pop() || 'mp4').toLowerCase(),
+                                url: URL.createObjectURL(blob),
+                                zipName: file.name
+                            };
+                        });
+                    }));
+                })
+                .then(function(newVideos) {
+                    // 累加到已有列表
+                    videoList = videoList.concat(newVideos);
+                    importedZips.push({ name: file.name, size: file.size, videoCount: newVideos.length });
+
+                    // 重新按名字排序
+                    videoList.sort(function(a, b) {
+                        return a.name.localeCompare(b.name, 'zh', { numeric: true });
+                    });
+
+                    renderParts();
+                    renderList();
+                    navInfo.textContent = importedZips.length + ' 个 ZIP，共 ' + videoList.length + ' 个视频';
+                })
+                .catch(function(err) {
+                    showError('解压失败: ' + file.name, (err && err.message || 'unknown') + '\n' + (err && err.stack || ''));
+                    navInfo.textContent = '❌ 解压失败';
+                    renderList();
+                });
+        };
+        reader.readAsArrayBuffer(file);
+    }
+
     function renderList() {
         if (videoList.length === 0) {
-            videoGrid.innerHTML = `<div class="empty-hint"><i class="fas fa-video"></i> 暂无视频</div>`;
-            navInfo.textContent = '0 个视频';
+            videoGrid.innerHTML = '<div class="empty-hint"><i class="fas fa-video"></i> 导入 ZIP 后，视频会列在这里</div>';
             return;
         }
-        navInfo.textContent = videoList.length + ' 个视频';
         var html = '';
-        videoList.forEach(function(url, index) {
-            var num = index + 1;
-            var name = url.split('/').pop().substring(0, 20) || '视频 ' + num;
-            html += `
-                <div class="video-card" data-index="${index}">
-                    <div class="thumb">
-                        <span class="play-icon"><i class="fas fa-play-circle"></i></span>
-                        <span style="font-size:2rem;opacity:0.2;">🎬</span>
-                    </div>
-                    <div class="info">
-                        <div class="name">${name}</div>
-                        <div class="meta">视频 ${num}</div>
-                    </div>
-                </div>
-            `;
+        videoList.forEach(function(item, index) {
+            html += ''
+                + '<div class="video-card" data-index="' + index + '">'
+                +   '<div class="thumb">'
+                +     '<span class="play-icon"><i class="fas fa-play-circle"></i></span>'
+                +     '<span style="font-size:2rem;opacity:0.2;">🎬</span>'
+                +   '</div>'
+                +   '<div class="info">'
+                +     '<div class="name" title="' + escapeHtml(item.name) + '">' + escapeHtml(item.name) + '</div>'
+                +     '<div class="meta">视频 ' + (index + 1) + ' · ' + item.ext.toUpperCase() + '</div>'
+                +   '</div>'
+                + '</div>';
         });
         videoGrid.innerHTML = html;
-        document.querySelectorAll('.video-card').forEach(function(card) {
-            card.addEventListener('click', function() {
-                var idx = parseInt(this.dataset.index);
-                playVideo(idx);
-            });
+        videoGrid.querySelectorAll('.video-card').forEach(function(card) {
+            card.addEventListener('click', function() { playVideo(parseInt(this.dataset.index, 10)); });
         });
     }
 
     // ============================================================
-    // 2. 播放视频（列表点击）
+    // 播放
     // ============================================================
     function playVideo(index) {
-        if (index < 0 || index >= videoList.length) {
-            statusMsg.innerHTML = '<i class="fas fa-exclamation-circle err"></i> 视频不存在';
-            return;
-        }
+        if (index < 0 || index >= videoList.length) return;
         currentIndex = index;
-        var url = videoList[index];
-        source.src = url;
+        var item = videoList[index];
+        video.src = item.url;
         video.load();
-        playerName.textContent = '视频 ' + (index + 1);
-        playerBadge.textContent = 'MP4';
+        playerName.textContent = item.name;
+        playerBadge.textContent = item.ext.toUpperCase();
         listMode.style.display = 'none';
         playerMode.classList.add('active');
+        navBack.style.display = 'flex';
         navBackText.textContent = '列表';
         navTitle.textContent = '🎬 播放';
-        navInfo.textContent = '视频 ' + (index + 1);
+        navInfo.textContent = '视频 ' + (index + 1) + ' / ' + videoList.length;
         statusMsg.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 加载中...';
         isTurboActive = false;
         turboBtn.classList.remove('active');
         video.playbackRate = 1.0;
         speedSelect.value = '1.0';
         speedDisplay.textContent = '1.00×';
+        var p = video.play();
+        if (p && p.catch) p.catch(function() {});
     }
 
-    // ============================================================
-    // 3. 输入框播放
-    // ============================================================
-    function playCustomUrl(url) {
-        if (!url || !url.trim()) {
-            alert('请输入视频地址');
-            return;
-        }
-        source.src = url.trim();
-        video.load();
-        playerName.textContent = '自定义视频';
-        playerBadge.textContent = 'MP4';
-        listMode.style.display = 'none';
-        playerMode.classList.add('active');
-        navBackText.textContent = '列表';
-        navTitle.textContent = '🎬 播放';
-        navInfo.textContent = '自定义';
-        statusMsg.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 加载中...';
-        isTurboActive = false;
-        turboBtn.classList.remove('active');
-        video.playbackRate = 1.0;
-        speedSelect.value = '1.0';
-        speedDisplay.textContent = '1.00×';
-    }
-
-    playBtn.addEventListener('click', function() {
-        var val = input.value.trim();
-        if (!val) {
-            alert('请输入视频地址');
-            return;
-        }
-        playCustomUrl(val);
-    });
-
-    input.addEventListener('keydown', function(e) {
-        if (e.key === 'Enter') {
-            playBtn.click();
-        }
-    });
-
-    // ============================================================
-    // 4. 返回逻辑
-    // ============================================================
     function goToList() {
         listMode.style.display = 'block';
         playerMode.classList.remove('active');
-        navBackText.textContent = '返回';
-        navTitle.textContent = '📋 视频列表';
-        navInfo.textContent = videoList.length + ' 个视频';
+        navBack.style.display = 'none';
+        navTitle.textContent = '多 ZIP 视频播放';
+        navInfo.textContent = importedZips.length + ' 个 ZIP，共 ' + videoList.length + ' 个视频';
         video.pause();
     }
 
     navBack.addEventListener('click', function(e) {
-        if (playerMode.classList.contains('active')) {
-            e.preventDefault();
-            goToList();
-        } else {
-            window.location.href = 'index.html';
-        }
+        if (playerMode.classList.contains('active')) { e.preventDefault(); goToList(); }
     });
 
     // ============================================================
-    // 5. 倍速控制
+    // 倍速控制
     // ============================================================
     function updateSpeedDisplay(r) {
         speedDisplay.textContent = r.toFixed(2) + '×';
-        var opt = Array.from(speedSelect.options).find(function(o) {
+        var opt = Array.prototype.find.call(speedSelect.options, function(o) {
             return Math.abs(parseFloat(o.value) - r) < 0.01;
         });
         if (opt) speedSelect.value = opt.value;
@@ -550,80 +368,50 @@
 
     function toggleTurbo() {
         if (isTurboActive) {
-            isTurboActive = false;
-            turboBtn.classList.remove('active');
-            video.playbackRate = 1.0;
-            updateSpeedDisplay(1.0);
-            speedSelect.value = '1.0';
+            isTurboActive = false; turboBtn.classList.remove('active');
+            video.playbackRate = 1.0; updateSpeedDisplay(1.0); speedSelect.value = '1.0';
         } else {
-            isTurboActive = true;
-            turboBtn.classList.add('active');
-            video.playbackRate = 3.0;
-            updateSpeedDisplay(3.0);
-            speedSelect.value = '3.0';
+            isTurboActive = true; turboBtn.classList.add('active');
+            video.playbackRate = 3.0; updateSpeedDisplay(3.0); speedSelect.value = '3.0';
         }
     }
 
-    turboBtn.addEventListener('click', function(e) {
-        e.stopPropagation();
-        toggleTurbo();
-    });
+    turboBtn.addEventListener('click', function(e) { e.stopPropagation(); toggleTurbo(); });
 
     speedSelect.addEventListener('change', function() {
         var rate = parseFloat(this.value);
-        video.playbackRate = rate;
-        updateSpeedDisplay(rate);
-        if (Math.abs(rate - 3.0) < 0.01) {
-            isTurboActive = true;
-            turboBtn.classList.add('active');
-        } else {
-            isTurboActive = false;
-            turboBtn.classList.remove('active');
-        }
+        video.playbackRate = rate; updateSpeedDisplay(rate);
+        isTurboActive = Math.abs(rate - 3.0) < 0.01;
+        turboBtn.classList.toggle('active', isTurboActive);
     });
 
     video.addEventListener('ratechange', function() {
         var cur = video.playbackRate;
         updateSpeedDisplay(cur);
-        var opt = Array.from(speedSelect.options).find(function(o) {
+        var opt = Array.prototype.find.call(speedSelect.options, function(o) {
             return Math.abs(parseFloat(o.value) - cur) < 0.01;
         });
         if (opt) speedSelect.value = opt.value;
-        if (Math.abs(cur - 3.0) < 0.01) {
-            isTurboActive = true;
-            turboBtn.classList.add('active');
-        } else {
-            isTurboActive = false;
-            turboBtn.classList.remove('active');
-        }
+        isTurboActive = Math.abs(cur - 3.0) < 0.01;
+        turboBtn.classList.toggle('active', isTurboActive);
     });
 
     document.addEventListener('keydown', function(e) {
         if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
-        if (e.key === 'k' || e.key === 'K') {
-            e.preventDefault();
-            var cur = video.playbackRate;
-            var nr = Math.min(3.0, cur + 0.25);
-            video.playbackRate = nr;
-        }
-        if (e.key === 'j' || e.key === 'J') {
-            e.preventDefault();
-            var cur = video.playbackRate;
-            var nr = Math.max(0.25, cur - 0.25);
-            video.playbackRate = nr;
-        }
+        if (e.key === 'k' || e.key === 'K') { e.preventDefault(); video.playbackRate = Math.min(3.0, video.playbackRate + 0.25); }
+        if (e.key === 'j' || e.key === 'J') { e.preventDefault(); video.playbackRate = Math.max(0.25, video.playbackRate - 0.25); }
     });
 
     // ============================================================
-    // 6. 错误处理
+    // 错误 / 清理
     // ============================================================
-    video.addEventListener('error', function(e) {
+    video.addEventListener('error', function() {
         var err = video.error;
         var msg = '视频加载失败';
         if (err) {
-            switch(err.code) {
+            switch (err.code) {
                 case 1: msg = '视频加载被中止'; break;
-                case 2: msg = '直链已过期，请更新视频地址'; break;
+                case 2: msg = '网络错误'; break;
                 case 3: msg = '视频解码失败'; break;
                 case 4: msg = '视频地址无效'; break;
             }
@@ -635,10 +423,11 @@
         statusMsg.innerHTML = '<i class="fas fa-check-circle ok"></i> ✅ 点击 3× 切换加速';
     });
 
-    // ============================================================
-    // 7. 启动
-    // ============================================================
-    renderList();
+    window.addEventListener('beforeunload', function() {
+        videoList.forEach(function(item) {
+            if (item.url && item.url.indexOf('blob:') === 0) URL.revokeObjectURL(item.url);
+        });
+    });
 })();
 </script>
 </body>
