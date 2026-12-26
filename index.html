@@ -1,175 +1,2231 @@
 <!DOCTYPE html>
-<html lang="zh">
+<html lang="zh-CN">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>📁 我的文件</title>
-    <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body {
-            background: #0f1a2e;
-            min-height: 100vh;
-            font-family: system-ui, -apple-system, sans-serif;
-            padding: 2rem 1.5rem;
-            color: #e8edf5;
-            -webkit-tap-highlight-color: transparent;
-        }
-        .container { max-width: 960px; margin: 0 auto; }
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=5.0,user-scalable=yes,viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>ZIP 解包查看器</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{min-height:100%;margin:0;}
+  body{
+    background:#fff;color:#1f2329;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;overflow-x:hidden;
+  }
+  body.locked{overflow:hidden;}
 
-        .nav-bar {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding-bottom: 1.5rem;
-            border-bottom: 1px solid rgba(255,255,255,0.06);
-            margin-bottom: 2rem;
-            flex-wrap: wrap;
-            gap: 10px;
-        }
-        .nav-bar .logo {
-            font-size: 1.5rem;
-            font-weight: 600;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-        .nav-bar .logo i { color: #ffd93d; }
-        .nav-bar .path {
-            font-size: 0.85rem;
-            color: #6a8aaa;
-            background: rgba(255,255,255,0.05);
-            padding: 0.3rem 1rem;
-            border-radius: 40px;
-            border: 1px solid rgba(255,255,255,0.05);
-        }
+  header{
+    position:sticky;top:0;z-index:60;display:flex;align-items:center;gap:12px;
+    padding:calc(14px + env(safe-area-inset-top)) 18px 14px;
+    background:rgba(255,255,255,.94);
+    backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+    border-bottom:1px solid #f0f2f5;
+  }
+  .head-title{flex:1;min-width:0;}
+  .head-title h1{margin:0;font-size:17px;font-weight:650;letter-spacing:.2px;}
+  .head-title p{margin:4px 0 0;font-size:12px;color:#8a919f;}
+  .import-btn{
+    flex:0 0 auto;background:#f0f5ff;color:#2f6fed;border:1px solid #dce8ff;
+    border-radius:999px;padding:9px 16px;font-size:13.5px;font-weight:600;
+    cursor:pointer;white-space:nowrap;
+  }
+  .import-btn:active{transform:scale(.96);background:#e4eeff;}
 
-        .file-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-            gap: 1.5rem;
-        }
+  .status-bar{
+    display:flex;align-items:center;gap:8px;padding:10px 18px;
+    font-size:12px;color:#8a919f;border-bottom:1px solid #f5f6f8;
+    min-height:38px;line-height:1.5;
+  }
+  .status-dot{width:6px;height:6px;border-radius:50%;background:#34c759;flex:0 0 auto;}
+  .status-bar.busy .status-dot{background:#2f6fed;animation:pulse .9s ease-in-out infinite;}
+  .status-bar.err .status-dot{background:#ff3b30;}
+  .status-bar.err #statusText{color:#d93025;}
+  #statusText{flex:1;min-width:0;word-break:break-all;}
+  @keyframes pulse{0%,100%{opacity:1;transform:scale(1);}50%{opacity:.35;transform:scale(.75);}}
+  .clear-btn{border:none;background:transparent;color:#9aa1af;font-size:12px;padding:4px 6px;cursor:pointer;flex:0 0 auto;}
+  .clear-btn:active{color:#2f6fed;}
 
-        .file-card {
-            background: rgba(255,255,255,0.04);
-            border-radius: 20px;
-            padding: 2rem 1.2rem 1.5rem;
-            text-align: center;
-            border: 1px solid rgba(255,255,255,0.06);
-            transition: 0.2s ease;
-            cursor: pointer;
-            backdrop-filter: blur(4px);
-            -webkit-backdrop-filter: blur(4px);
-            touch-action: manipulation;
-            text-decoration: none;
-            display: block;
-            color: inherit;
-        }
-        .file-card:active {
-            transform: scale(0.94);
-            background: rgba(255,255,255,0.1);
-        }
-        .file-card .icon {
-            font-size: 3.6rem;
-            margin-bottom: 0.6rem;
-            display: block;
-            line-height: 1.2;
-        }
-        .file-card .name {
-            font-size: 1rem;
-            font-weight: 500;
-            color: #d6e2f0;
-        }
-        .file-card .meta {
-            font-size: 0.75rem;
-            color: #5a7a9f;
-            margin-top: 4px;
-        }
-        .file-card .type-tag {
-            display: inline-block;
-            font-size: 0.55rem;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            background: rgba(255,255,255,0.06);
-            padding: 0.2rem 0.8rem;
-            border-radius: 20px;
-            color: #7a9bcb;
-            margin-top: 8px;
-            border: 1px solid rgba(255,255,255,0.04);
-        }
+  .tabs{display:flex;gap:10px;padding:14px 18px 6px;}
+  .tab{
+    flex:1;display:flex;align-items:center;justify-content:center;gap:6px;
+    padding:10px 6px;border-radius:12px;background:#f7f8fa;border:1px solid #eef0f3;
+    color:#646a73;font-size:13px;font-weight:550;cursor:pointer;
+  }
+  .tab b{font-size:11px;font-weight:650;background:#e9ecf1;color:#7a8290;border-radius:999px;padding:1px 7px;}
+  .tab.active{background:#f0f5ff;border-color:#cfe0ff;color:#2563eb;}
+  .tab.active b{background:#2563eb;color:#fff;}
+  .tab:active{transform:scale(.97);}
 
-        /* 各类型配色 */
-        .file-card.video .icon { color: #ff6b6b; }
-        .file-card.video .type-tag { color: #ff6b6b; border-color: rgba(255,107,107,0.2); }
+  main{padding:14px 18px calc(50px + env(safe-area-inset-bottom));}
+  .pane{display:none;}
+  .pane.active{display:block;}
+  .empty{text-align:center;color:#9aa1af;font-size:13px;line-height:1.9;padding:76px 20px;}
+  .empty .icon{font-size:34px;display:block;margin-bottom:12px;opacity:.75;}
 
-        .file-card.ppt .icon { color: #ff9f43; }
-        .file-card.ppt .type-tag { color: #ff9f43; border-color: rgba(255,159,67,0.2); }
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}
+  .cell{position:relative;aspect-ratio:1/1;border-radius:12px;overflow:hidden;background:#f4f5f7;border:1px solid #f0f2f5;cursor:pointer;}
+  .cell img{width:100%;height:100%;object-fit:cover;display:block;}
+  .cell:active{opacity:.82;}
 
-        .file-card.image .icon { color: #4ecdc4; }
-        .file-card.image .type-tag { color: #4ecdc4; border-color: rgba(78,205,196,0.2); }
+  .vgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;}
+  .vcard{background:#fff;border:1px solid #eef0f3;border-radius:14px;overflow:hidden;cursor:pointer;box-shadow:0 2px 10px rgba(15,23,42,.03);}
+  .vcard:active{transform:scale(.985);}
+  .vthumb{aspect-ratio:16/10;background:#f4f6fa;display:flex;align-items:center;justify-content:center;}
+  .play-badge{width:42px;height:42px;border-radius:50%;background:#fff;border:1px solid #e5e9f0;color:#2563eb;display:flex;align-items:center;justify-content:center;font-size:14px;padding-left:2px;box-shadow:0 3px 10px rgba(37,99,235,.12);}
+  .vname{padding:10px 11px;font-size:12px;color:#4b5260;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 
-        .footer-info {
-            margin-top: 2.5rem;
-            text-align: center;
-            font-size: 0.75rem;
-            color: #3a5a7a;
-            border-top: 1px solid rgba(255,255,255,0.04);
-            padding-top: 1.5rem;
-        }
+  .pcard{background:#fff;border:1px solid #eef0f3;border-radius:14px;padding:14px 15px;margin-bottom:11px;display:flex;align-items:center;gap:13px;cursor:pointer;box-shadow:0 2px 10px rgba(15,23,42,.03);}
+  .pcard:active{transform:scale(.988);}
+  .picon{width:42px;height:42px;border-radius:12px;flex:0 0 auto;background:#fff3eb;color:#e0642f;display:flex;align-items:center;justify-content:center;font-size:19px;}
+  .pinfo{flex:1;min-width:0;}
+  .pinfo .pn{font-size:13.5px;color:#1f2329;font-weight:550;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .pinfo .ps{font-size:11.5px;color:#8a919f;margin-top:4px;}
 
-        @media (max-width: 480px) {
-            body { padding: 1rem; }
-            .file-grid {
-                grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-                gap: 1rem;
-            }
-            .file-card { padding: 1.5rem 0.8rem 1.2rem; }
-            .file-card .icon { font-size: 2.8rem; }
-            .file-card .name { font-size: 0.85rem; }
-            .nav-bar .path { font-size: 0.65rem; padding: 0.2rem 0.6rem; }
-        }
-    </style>
+  .more-wrap{text-align:center;padding:16px 0 4px;display:none;}
+  .more-btn{border:1px solid #e3e7ee;background:#f7f8fa;color:#4b5260;border-radius:999px;padding:9px 18px;font-size:12.5px;font-weight:550;cursor:pointer;}
+  .more-btn:active{transform:scale(.96);background:#eef0f3;}
+
+  /* 查看器 */
+  .overlay{position:fixed;inset:0;z-index:200;background:#000;display:none;flex-direction:column;}
+  .overlay.show{display:flex;}
+  .overlay.light{background:#f5f6f8;color:#1f2329;}
+
+  .vtop{display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;background:rgba(0,0,0,.72);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);flex:0 0 auto;color:#fff;}
+  .overlay.light .vtop{background:rgba(255,255,255,.94);color:#1f2329;border-bottom:1px solid #eceff3;}
+  .vclose{width:34px;height:34px;border-radius:50%;flex:0 0 auto;background:rgba(255,255,255,.14);border:none;color:inherit;font-size:14px;display:flex;align-items:center;justify-content:center;cursor:pointer;}
+  .overlay.light .vclose{background:#eef0f3;}
+  .vclose:active{opacity:.7;}
+  .vtitle{flex:1;min-width:0;font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .vmeta{font-size:12px;opacity:.75;flex:0 0 auto;}
+  .vact{flex:0 0 auto;padding:6px 12px;border-radius:9px;background:rgba(255,255,255,.14);border:none;color:inherit;font-size:12px;cursor:pointer;}
+  .overlay.light .vact{background:#eef0f3;color:#1f2329;}
+  .vact:active{opacity:.7;}
+
+  /* 图片查看器 */
+  #imgStage{flex:1;position:relative;overflow:hidden;touch-action:none;background:#000;min-height:0;}
+  #imgTrack{position:absolute;top:0;left:0;height:100%;width:300%;display:flex;will-change:transform;transform:translateZ(0);backface-visibility:hidden;}
+  .img-layer{width:33.33333%;height:100%;flex:0 0 auto;display:flex;align-items:center;justify-content:center;overflow:hidden;backface-visibility:hidden;}
+  .img-layer img{max-width:100%;max-height:100%;display:block;user-select:none;-webkit-user-drag:none;will-change:transform;transform-origin:center center;backface-visibility:hidden;}
+  .nav{position:absolute;top:50%;transform:translateY(-50%);width:36px;height:56px;border:none;border-radius:12px;background:rgba(255,255,255,.14);color:#fff;font-size:26px;display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:30;backdrop-filter:blur(6px);user-select:none;}
+  .nav:active{background:rgba(255,255,255,.3);}
+  .nav.prev{left:8px;}
+  .nav.next{right:8px;}
+
+  /* 视频查看器 */
+  #vidStage{flex:1;position:relative;overflow:hidden;background:#000;display:flex;align-items:center;justify-content:center;min-height:0;touch-action:none;}
+  #videoEl{width:100%;height:100%;background:#000;object-fit:contain;display:block;transform-origin:center center;will-change:transform;}
+  .speeds{flex:0 0 auto;display:flex;gap:8px;overflow-x:auto;padding:12px 14px calc(14px + env(safe-area-inset-bottom));background:rgba(0,0,0,.78);-webkit-overflow-scrolling:touch;}
+  .speeds::-webkit-scrollbar{display:none;}
+  .speed{flex:0 0 auto;padding:7px 14px;border-radius:999px;background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.08);color:#d6dbe5;font-size:13px;cursor:pointer;}
+  .speed.active{background:#2f6fed;border-color:#2f6fed;color:#fff;font-weight:600;}
+  .speed:active{transform:scale(.95);}
+
+  /* PPT / PDF 查看器（浅色主题 + 宽松留白） */
+  #pptViewer{overflow:hidden;}
+  #pptBody{
+    flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;
+    padding:16px 16px calc(42px + env(safe-area-inset-bottom));
+    background:#f5f6f8;
+  }
+  #pptBody.pdf-mode{
+    padding:18px 14px calc(46px + env(safe-area-inset-bottom));
+    background:#f5f6f8;
+    display:flex;flex-direction:column;align-items:center;
+    gap:26px; /* 页与页之间留足滑动区域 */
+  }
+  .pdf-page-wrapper{
+    flex:0 0 auto;
+    width:100%;max-width:900px;position:relative;
+    background:#fff;border:1px solid #eef0f3;border-radius:12px;
+    box-shadow:0 3px 14px rgba(15,23,42,.05);
+    overflow:hidden;
+    margin:0 auto;
+    /* 未放大时允许垂直滚动 */
+    touch-action:pan-y;
+    user-select:none;-webkit-user-select:none;
+  }
+  .pdf-page-wrapper canvas{
+    display:block;width:100%;height:auto;
+    touch-action:pan-y;
+    transform-origin:center center;
+    will-change:transform;backface-visibility:hidden;
+  }
+  .pdf-page-controls{
+    position:absolute;bottom:8px;right:8px;
+    display:flex;align-items:center;gap:4px;z-index:5;
+    background:rgba(255,255,255,.94);
+    backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+    padding:4px 6px;border-radius:999px;
+    border:1px solid #e3e7ee;
+    box-shadow:0 2px 10px rgba(15,23,42,.08);
+    touch-action:manipulation;
+  }
+  .pdf-page-controls button{
+    background:none;border:none;color:#2563eb;font-size:14px;
+    cursor:pointer;padding:3px 10px;border-radius:999px;
+    touch-action:manipulation;font-weight:650;
+  }
+  .pdf-page-controls button:active{background:#f0f5ff;transform:scale(.92);}
+  .pdf-zoom-level{
+    color:#646a73;font-size:11px;padding:0 4px;min-width:40px;
+    text-align:center;font-weight:600;
+    display:flex;align-items:center;justify-content:center;
+  }
+  .pdf-loading{
+    text-align:center;padding:60px 20px;color:#8a919f;font-size:13px;
+  }
+  .pdf-loading .spinner{
+    width:26px;height:26px;border:3px solid #e5e9f0;
+    border-top-color:#2563eb;border-radius:50%;
+    margin:0 auto 14px;animation:spin 1s linear infinite;
+  }
+  @keyframes spin{to{transform:rotate(360deg);}}
+  .pdf-error{
+    text-align:center;padding:40px 20px;color:#d93025;font-size:13px;line-height:1.8;
+  }
+
+  .slide{background:#fff;border:1px solid #eef0f3;border-radius:14px;padding:16px;margin-bottom:14px;box-shadow:0 3px 14px rgba(15,23,42,.04);}
+  .slide-num{font-size:11px;color:#8a919f;font-weight:650;margin-bottom:12px;letter-spacing:.4px;}
+  .slide img{max-width:100%;display:block;border-radius:10px;margin-bottom:10px;}
+  .slide-text{font-size:14px;color:#2b3038;line-height:1.8;white-space:pre-wrap;word-break:break-word;}
+  .slide-text:empty{display:none;}
+</style>
 </head>
 <body>
 
-<div class="container">
-    <!-- 顶部导航 -->
-    <div class="nav-bar">
-        <span class="logo"><i class="fas fa-folder-open"></i> 我的文件</span>
-        <span class="path"><i class="fas fa-folder"></i> 根目录</span>
-    </div>
+<header>
+  <div class="head-title">
+    <h1>ZIP 解包查看器</h1>
+    <p>大包逐个解压 · 图片 / 视频 / PPT / PDF</p>
+  </div>
+  <label class="import-btn">
+    导入文件
+    <input type="file" id="fileInput" multiple hidden>
+  </label>
+</header>
 
-    <!-- 文件网格：三张卡片 -->
-    <div class="file-grid">
-        <!-- 1. 视频 -->
-        <a href="video.html" class="file-card video">
-            <span class="icon">🎬</span>
-            <div class="name">精彩视频</div>
-            <div class="meta">83.4 MB · MP4</div>
-            <span class="type-tag">视频</span>
-        </a>
-
-        <!-- 2. PPT -->
-        <a href="ppt.html" class="file-card ppt">
-            <span class="icon">📊</span>
-            <div class="name">演示文稿</div>
-            <div class="meta">28 页 · PDF</div>
-            <span class="type-tag">PPT</span>
-        </a>
-
-        <!-- 3. 图片库 -->
-        <a href="picture.html" class="file-card image">
-            <span class="icon">🖼️</span>
-            <div class="name">图片库</div>
-            <div class="meta">ZIP 图包</div>
-            <span class="type-tag">图片</span>
-        </a>
-    </div>
-
-    <div class="footer-info">
-        <i class="fas fa-database"></i> 共 3 个文件 · 点击即可打开
-    </div>
+<div class="status-bar" id="statusBar">
+  <span class="status-dot"></span>
+  <span id="statusText">准备就绪，可随时导入文件</span>
+  <button class="clear-btn" id="clearBtn" style="display:none;">清空</button>
 </div>
 
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+<nav class="tabs">
+  <button class="tab active" data-tab="images">图片 <b id="cntImages">0</b></button>
+  <button class="tab" data-tab="videos">视频 <b id="cntVideos">0</b></button>
+  <button class="tab" data-tab="ppts">PPT/文档 <b id="cntPpts">0</b></button>
+</nav>
+
+<main>
+  <div class="pane active" id="pane-images">
+    <div class="empty" id="empty-images"><span class="icon">🖼️</span>还没有图片<br>点右上角「导入文件」开始</div>
+    <div class="grid" id="grid-images"></div>
+    <div class="more-wrap" id="more-images"><button class="more-btn" data-pane="images">加载更多</button></div>
+  </div>
+  <div class="pane" id="pane-videos">
+    <div class="empty" id="empty-videos"><span class="icon">🎬</span>还没有视频<br>点右上角「导入文件」开始</div>
+    <div class="vgrid" id="grid-videos"></div>
+    <div class="more-wrap" id="more-videos"><button class="more-btn" data-pane="videos">加载更多</button></div>
+  </div>
+  <div class="pane" id="pane-ppts">
+    <div class="empty" id="empty-ppts"><span class="icon">📊</span>还没有 PPT / PDF<br>点右上角「导入文件」开始</div>
+    <div id="list-ppts"></div>
+    <div class="more-wrap" id="more-ppts"><button class="more-btn" data-pane="ppts">加载更多</button></div>
+  </div>
+</main>
+
+<!-- 图片查看器 -->
+<div class="overlay" id="imgViewer">
+  <div class="vtop">
+    <button class="vclose" id="imgClose">✕</button>
+    <div class="vtitle" id="imgName"></div>
+    <div class="vmeta" id="imgCounter">0 / 0</div>
+    <button class="vact" id="imgReset">重置</button>
+  </div>
+  <div id="imgStage">
+    <div id="imgTrack">
+      <div class="img-layer"><img id="imgPrev" alt="" draggable="false"></div>
+      <div class="img-layer"><img id="imgCurr" alt="" draggable="false"></div>
+      <div class="img-layer"><img id="imgNext" alt="" draggable="false"></div>
+    </div>
+    <button class="nav prev" id="imgPrevBtn" aria-label="上一张">‹</button>
+    <button class="nav next" id="imgNextBtn" aria-label="下一张">›</button>
+  </div>
+</div>
+
+<!-- 视频查看器 -->
+<div class="overlay" id="vidViewer">
+  <div class="vtop">
+    <button class="vclose" id="vidClose">✕</button>
+    <div class="vtitle" id="vidTitle"></div>
+    <button class="vact" id="vidReset">重置</button>
+    <button class="vact" id="vidFull">全屏</button>
+  </div>
+  <div id="vidStage">
+    <video id="videoEl" controls playsinline webkit-playsinline preload="metadata"></video>
+  </div>
+  <div class="speeds">
+    <button class="speed" data-speed="0.5">0.5×</button>
+    <button class="speed" data-speed="0.75">0.75×</button>
+    <button class="speed active" data-speed="1">1×</button>
+    <button class="speed" data-speed="1.25">1.25×</button>
+    <button class="speed" data-speed="1.5">1.5×</button>
+    <button class="speed" data-speed="2">2×</button>
+    <button class="speed" data-speed="3">3×</button>
+  </div>
+</div>
+
+<!-- PPT / PDF 查看器 -->
+<div class="overlay light" id="pptViewer">
+  <div class="vtop">
+    <button class="vclose" id="pptClose">✕</button>
+    <div class="vtitle" id="pptTitle"></div>
+    <button class="vact" id="pptOpenNew" style="display:none;">新窗口</button>
+  </div>
+  <div id="pptBody"></div>
+</div>
+
+<script>
+(function(){
+'use strict';
+
+/* ==================== 加载 pdf.js（多 CDN 回退） ==================== */
+const PDF_CDN_LIST = [
+  'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
+  'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js',
+  'https://unpkg.com/pdfjs-dist@3.11.174/build/pdf.min.js'
+];
+const PDF_WORKER_LIST = [
+  'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js',
+  'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js',
+  'https://unpkg.com/pdfjs-dist@3.11.174/build/pdf.worker.min.js'
+];
+
+let pdfjsLoaded = null;
+
+function loadPdfJs(){
+  if (pdfjsLoaded) return pdfjsLoaded;
+  pdfjsLoaded = new Promise((resolve, reject) => {
+    let idx = 0;
+    function tryNext(){
+      if (idx >= PDF_CDN_LIST.length){
+        reject(new Error('pdf.js CDN 全部加载失败'));
+        return;
+      }
+      const url = PDF_CDN_LIST[idx];
+      const workerUrl = PDF_WORKER_LIST[idx];
+      idx++;
+      const s = document.createElement('script');
+      s.src = url;
+      s.async = true;
+      const timer = setTimeout(() => {
+        s.remove();
+        tryNext();
+      }, 6000);
+      s.onload = () => {
+        clearTimeout(timer);
+        if (window.pdfjsLib){
+          window.pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl;
+          resolve(window.pdfjsLib);
+        } else {
+          tryNext();
+        }
+      };
+      s.onerror = () => {
+        clearTimeout(timer);
+        s.remove();
+        tryNext();
+      };
+      document.head.appendChild(s);
+    }
+    tryNext();
+  });
+  return pdfjsLoaded;
+}
+
+/* ==================== Worker：多线程、流式、背压解包 ==================== */
+function workerMain() {
+  const IMG_EXT = ['jpg','jpeg','png','gif','webp','bmp','svg','avif','ico','heic','heif','jfif','apng'];
+  const VID_EXT = ['mp4','mov','webm','m4v','mkv','avi','3gp','ts','flv','ogv','mpg','mpeg','wmv'];
+
+  let batch = [];
+  let batchBytes = 0;
+  let flushTimer = null;
+  let pendingAcks = 0;
+  let ackWaiters = [];
+
+  function post(msg){ self.postMessage(msg); }
+
+  function sendBatch(){
+    if (batch.length){
+      post({ type:'batch', items: batch });
+      batch = [];
+      batchBytes = 0;
+      pendingAcks++;
+    }
+    if (flushTimer){ clearTimeout(flushTimer); flushTimer = null; }
+  }
+
+  function waitForAcks(){
+    if (pendingAcks <= 0) return Promise.resolve();
+    return new Promise(res => ackWaiters.push(res));
+  }
+
+  function onAck(){
+    if (pendingAcks > 0) pendingAcks--;
+    if (pendingAcks <= 0){
+      const ws = ackWaiters;
+      ackWaiters = [];
+      ws.forEach(fn => fn());
+    }
+  }
+
+  function postWithAck(msg){
+    post(msg);
+    pendingAcks++;
+    return waitForAcks();
+  }
+
+  function emitProgress(text){
+    const now = Date.now();
+    if (now - emitProgress._t > 160){
+      emitProgress._t = now;
+      post({ type:'progress', text });
+    }
+  }
+  emitProgress._t = 0;
+
+  function emitMedia(kind, name, blob, size, thumbBlob){
+    batch.push({ kind, name, blob, size: size || blob.size || 0, thumbBlob: thumbBlob || null });
+    batchBytes += size || blob.size || 0;
+    if (batch.length >= 8 || batchBytes > 64 * 1024 * 1024){
+      sendBatch();
+    } else if (!flushTimer){
+      flushTimer = setTimeout(sendBatch, 120);
+    }
+  }
+
+  function decodeZipName(bytes, flags){
+    const utf8 = new TextDecoder('utf-8').decode(bytes);
+    if ((flags & 0x800) || utf8.indexOf('\uFFFD') === -1) return utf8;
+    try { return new TextDecoder('gbk').decode(bytes); }
+    catch(e){ return utf8; }
+  }
+
+  function sniffType(head){
+    if (!head || head.length < 4) return null;
+    if (head[0] === 0x25 && head[1] === 0x50 && head[2] === 0x44 && head[3] === 0x46) return 'application/pdf';
+    if (head[0] === 0xFF && head[1] === 0xD8) return 'image/jpeg';
+    if (head[0] === 0x89 && head[1] === 0x50 && head[2] === 0x4E && head[3] === 0x47) return 'image/png';
+    if (head[0] === 0x47 && head[1] === 0x49 && head[2] === 0x46) return 'image/gif';
+    if (head[0] === 0x42 && head[1] === 0x4D) return 'image/bmp';
+    if (head.length >= 12 &&
+        head[0] === 0x52 && head[1] === 0x49 && head[2] === 0x46 && head[3] === 0x46 &&
+        head[8] === 0x57 && head[9] === 0x45 && head[10] === 0x42 && head[11] === 0x50) return 'image/webp';
+    if (head.length >= 8 &&
+        head[4] === 0x66 && head[5] === 0x74 && head[6] === 0x79 && head[7] === 0x70) return 'video/mp4';
+    if (head.length >= 4 &&
+        head[0] === 0x1A && head[1] === 0x45 && head[2] === 0xDF && head[3] === 0xA3) return 'video/webm';
+    return null;
+  }
+
+  function isZipHead(head){
+    return head && head.length >= 4 &&
+      head[0] === 0x50 && head[1] === 0x4B &&
+      (head[2] === 0x03 || head[2] === 0x05 || head[2] === 0x07);
+  }
+
+  const canUseOffscreen = (typeof OffscreenCanvas !== 'undefined' && typeof createImageBitmap === 'function');
+
+  async function resizeImage(blob, maxDim, quality){
+    if (!canUseOffscreen) return blob;
+    try {
+      const bmp = await createImageBitmap(blob);
+      const maxSide = Math.max(bmp.width, bmp.height);
+      if (maxSide <= maxDim && blob.size <= 300 * 1024){
+        bmp.close();
+        return blob;
+      }
+      const scale = Math.min(1, maxDim / maxSide);
+      const w = Math.max(1, Math.round(bmp.width * scale));
+      const h = Math.max(1, Math.round(bmp.height * scale));
+      const canvas = new OffscreenCanvas(w, h);
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, w, h);
+      ctx.drawImage(bmp, 0, 0, w, h);
+      bmp.close();
+      const out = await canvas.convertToBlob({ type:'image/jpeg', quality });
+      if (out && out.size > 0 && out.size < blob.size) return out;
+    } catch(e) {}
+    return blob;
+  }
+
+  async function readZipDirectory(file){
+    const size = file.size;
+    const tailSize = Math.min(size, 65557);
+    const tailBuf = await file.slice(size - tailSize, size).arrayBuffer();
+    const tail = new DataView(tailBuf);
+
+    let eocdRel = -1;
+    for (let i = tailBuf.byteLength - 22; i >= 0; i--){
+      if (tail.getUint32(i, true) === 0x06054b50){ eocdRel = i; break; }
+    }
+    if (eocdRel === -1) throw new Error('not zip');
+
+    let totalEntries = tail.getUint16(eocdRel + 10, true);
+    let cdSize = tail.getUint32(eocdRel + 12, true);
+    let cdOffset = tail.getUint32(eocdRel + 16, true);
+
+    if (totalEntries === 0xFFFF || cdOffset === 0xFFFFFFFF || cdSize === 0xFFFFFFFF){
+      const locRel = eocdRel - 20;
+      if (locRel >= 0 && tail.getUint32(locRel, true) === 0x07064b50){
+        const zip64EocdOffset = Number(tail.getBigUint64(locRel + 8, true));
+        const zBuf = await file.slice(zip64EocdOffset, zip64EocdOffset + 56).arrayBuffer();
+        const z64 = new DataView(zBuf);
+        if (z64.getUint32(0, true) === 0x06064b50){
+          totalEntries = Number(z64.getBigUint64(32, true));
+          cdSize = Number(z64.getBigUint64(40, true));
+          cdOffset = Number(z64.getBigUint64(48, true));
+        }
+      }
+    }
+
+    const cdBuf = await file.slice(cdOffset, cdOffset + cdSize).arrayBuffer();
+    const cd = new DataView(cdBuf);
+    const entries = [];
+    let pos = 0;
+
+    for (let i = 0; i < totalEntries; i++){
+      if (pos + 46 > cdBuf.byteLength || cd.getUint32(pos, true) !== 0x02014b50) break;
+      const flags = cd.getUint16(pos + 8, true);
+      const method = cd.getUint16(pos + 10, true);
+      let compSize = cd.getUint32(pos + 20, true);
+      let uncompSize = cd.getUint32(pos + 24, true);
+      const fnameLen = cd.getUint16(pos + 28, true);
+      const extraLen = cd.getUint16(pos + 30, true);
+      const commentLen = cd.getUint16(pos + 32, true);
+      let localOffset = cd.getUint32(pos + 42, true);
+
+      const nameBytes = new Uint8Array(cdBuf, pos + 46, fnameLen);
+      const path = decodeZipName(nameBytes, flags).replace(/\\/g, '/');
+
+      if (compSize === 0xFFFFFFFF || uncompSize === 0xFFFFFFFF || localOffset === 0xFFFFFFFF){
+        let ep = pos + 46 + fnameLen;
+        const extraEnd = ep + extraLen;
+        while (ep + 4 <= extraEnd){
+          const headerId = cd.getUint16(ep, true);
+          const dataSize = cd.getUint16(ep + 2, true);
+          if (headerId === 0x0001){
+            let dp = ep + 4;
+            if (uncompSize === 0xFFFFFFFF){ uncompSize = Number(cd.getBigUint64(dp, true)); dp += 8; }
+            if (compSize === 0xFFFFFFFF){ compSize = Number(cd.getBigUint64(dp, true)); dp += 8; }
+            if (localOffset === 0xFFFFFFFF){ localOffset = Number(cd.getBigUint64(dp, true)); dp += 8; }
+          }
+          ep += 4 + dataSize;
+        }
+      }
+
+      entries.push({ path, dir: path.endsWith('/'), method, compSize, uncompSize, localOffset });
+      pos += 46 + fnameLen + extraLen + commentLen;
+    }
+
+    return entries;
+  }
+
+  async function getDataStart(file, entry){
+    const lhBuf = await file.slice(entry.localOffset, entry.localOffset + 30).arrayBuffer();
+    const lh = new DataView(lhBuf);
+    if (lh.getUint32(0, true) !== 0x04034b50) throw new Error('bad local header');
+    const fnameLen = lh.getUint16(26, true);
+    const extraLen = lh.getUint16(28, true);
+    return entry.localOffset + 30 + fnameLen + extraLen;
+  }
+
+  async function getEntryBlob(file, entry){
+    const dataStart = await getDataStart(file, entry);
+    if (entry.method === 0){
+      return file.slice(dataStart, dataStart + entry.compSize);
+    }
+    if (entry.method === 8){
+      if (typeof DecompressionStream === 'undefined'){
+        throw new Error('浏览器不支持 DecompressionStream');
+      }
+      const compBlob = file.slice(dataStart, dataStart + entry.compSize);
+      const ds = new DecompressionStream('deflate-raw');
+      const stream = compBlob.stream().pipeThrough(ds);
+      return await new Response(stream).blob();
+    }
+    throw new Error('unsupported method ' + entry.method);
+  }
+
+  async function getEntryString(file, entry){
+    const blob = await getEntryBlob(file, entry);
+    return await blob.text();
+  }
+
+  function resolvePath(base, target){
+    const parts = (base + '/' + target).split('/');
+    const out = [];
+    for (const p of parts){
+      if (!p || p === '.') continue;
+      if (p === '..'){ out.pop(); continue; }
+      out.push(p);
+    }
+    return out.join('/');
+  }
+
+  function decodeXml(s){
+    return s
+      .replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+      .replace(/&quot;/g, '"').replace(/&apos;/g, "'")
+      .replace(/&#(\d+);/g, (m, d) => String.fromCharCode(+d))
+      .replace(/&#x([0-9a-fA-F]+);/g, (m, h) => String.fromCharCode(parseInt(h, 16)))
+      .replace(/&amp;/g, '&');
+  }
+
+  async function handlePptx(file, entries, name){
+    const map = new Map();
+    entries.forEach(e => map.set(e.path, e));
+
+    const slidePaths = Array.from(map.keys())
+      .filter(p => /^ppt\/slides\/slide\d+\.xml$/.test(p))
+      .sort((a, b) => {
+        const na = parseInt(a.match(/slide(\d+)\.xml/)[1], 10);
+        const nb = parseInt(b.match(/slide(\d+)\.xml/)[1], 10);
+        return na - nb;
+      });
+
+    const slides = [];
+    for (const sp of slidePaths){
+      const xml = await getEntryString(file, map.get(sp));
+      const n = sp.match(/slide(\d+)\.xml/)[1];
+
+      const relMap = {};
+      const relEntry = map.get('ppt/slides/_rels/slide' + n + '.xml.rels');
+      if (relEntry){
+        const rxml = await getEntryString(file, relEntry);
+        const tags = rxml.match(/<Relationship\b[^>]*>/g) || [];
+        for (const tag of tags){
+          const id = (tag.match(/\bId="([^"]*)"/) || [])[1];
+          const tgt = (tag.match(/\bTarget="([^"]*)"/) || [])[1];
+          if (id && tgt) relMap[id] = tgt;
+        }
+      }
+
+      const imgPaths = [];
+      const reEmbed = /r:(?:embed|link)="([^"]+)"/g;
+      let m;
+      while ((m = reEmbed.exec(xml)) !== null){
+        const tgt = relMap[m[1]];
+        if (!tgt) continue;
+        const p = resolvePath('ppt/slides', tgt);
+        if (map.has(p) && imgPaths.indexOf(p) === -1) imgPaths.push(p);
+      }
+
+      const images = [];
+      for (const p of imgPaths){
+        try {
+          let b = await getEntryBlob(file, map.get(p));
+          b = await resizeImage(b, 1600, 0.86);
+          images.push(b);
+        } catch(e) {}
+      }
+
+      const texts = [];
+      const paras = xml.match(/<a:p\b[\s\S]*?<\/a:p>/g) || [];
+      for (const para of paras){
+        const ts = [];
+        const reT = /<a:t>([\s\S]*?)<\/a:t>/g;
+        let t;
+        while ((t = reT.exec(para)) !== null){
+          const txt = decodeXml(t[1]).trim();
+          if (txt) ts.push(txt);
+        }
+        if (ts.length) texts.push(ts.join(''));
+      }
+      if (!texts.length){
+        const reT = /<a:t>([\s\S]*?)<\/a:t>/g;
+        let t;
+        while ((t = reT.exec(xml)) !== null){
+          const txt = decodeXml(t[1]).trim();
+          if (txt) texts.push(txt);
+        }
+      }
+
+      slides.push({ images, texts });
+      emitProgress('正在解析 PPT：' + name + ' 第 ' + slides.length + ' 页');
+    }
+
+    await postWithAck({ type:'ppt', name, slides });
+  }
+
+  async function handleLegacyPpt(blob, name){
+    if (blob.size > 120 * 1024 * 1024){
+      await postWithAck({ type:'ppt', name, slides: [] });
+      return;
+    }
+    const buf = await blob.arrayBuffer();
+    const u8 = new Uint8Array(buf);
+    const images = [];
+
+    for (let i = 0; i + 8 < u8.length; i++){
+      if (u8[i] === 0x89 && u8[i+1] === 0x50 && u8[i+2] === 0x4E && u8[i+3] === 0x47){
+        const endSig = [0x49,0x45,0x4E,0x44,0xAE,0x42,0x60,0x82];
+        for (let j = i + 4; j + 8 < u8.length && j < i + 8 * 1024 * 1024; j++){
+          let ok = true;
+          for (let k = 0; k < 8; k++){
+            if (u8[j+k] !== endSig[k]){ ok = false; break; }
+          }
+          if (ok){
+            images.push(new Blob([u8.subarray(i, j + 8)], { type:'image/png' }));
+            i = j + 8;
+            break;
+          }
+        }
+      }
+    }
+
+    for (let i = 0; i + 2 < u8.length; i++){
+      if (u8[i] === 0xFF && u8[i+1] === 0xD8 && u8[i+2] === 0xFF){
+        for (let j = i + 3; j + 1 < u8.length && j < i + 6 * 1024 * 1024; j++){
+          if (u8[j] === 0xFF && u8[j+1] === 0xD9){
+            images.push(new Blob([u8.subarray(i, j + 2)], { type:'image/jpeg' }));
+            i = j + 2;
+            break;
+          }
+        }
+      }
+    }
+
+    await postWithAck({
+      type:'ppt',
+      name,
+      slides: images.length ? [{ images, texts:['旧版 PPT 文件，已提取内嵌预览图'] }] : []
+    });
+  }
+
+  async function handleBlobByType(blob, name, head, size){
+    const ext = name.indexOf('.') !== -1 ? name.split('.').pop().toLowerCase() : '';
+    const lower = name.toLowerCase();
+    const sniffed = sniffType(head);
+
+    if (sniffed === 'application/pdf' || ext === 'pdf'){
+      await postWithAck({ type:'doc', name, blob });
+      return;
+    }
+
+    if ((ext === 'ppt' || lower.endsWith('.ppt')) && !isZipHead(head)){
+      await handleLegacyPpt(blob, name);
+      return;
+    }
+
+    let kind = null;
+    if (sniffed) kind = sniffed.indexOf('image') === 0 ? 'image' : 'video';
+    else if (IMG_EXT.indexOf(ext) !== -1) kind = 'image';
+    else if (VID_EXT.indexOf(ext) !== -1) kind = 'video';
+
+    if (kind === 'image'){
+      if (blob.type === 'image/gif' || blob.type === 'image/svg+xml' || ext === 'gif' || ext === 'svg'){
+        emitMedia('image', name, blob, size, null);
+      } else {
+        const thumb = await resizeImage(blob, 360, 0.78);
+        const full = await resizeImage(blob, 2000, 0.86);
+        emitMedia('image', name, full, full.size || size, thumb === full ? null : thumb);
+      }
+    } else if (kind === 'video'){
+      emitMedia('video', name, blob, size, null);
+    }
+  }
+
+  async function processEntry(file, entry, base, depth){
+    if (depth > 8) return;
+    const blob = await getEntryBlob(file, entry);
+    const headBuf = await blob.slice(0, Math.min(16, blob.size)).arrayBuffer();
+    const head = new Uint8Array(headBuf);
+
+    if (isZipHead(head)){
+      await processFile(blob, base, depth + 1);
+    } else {
+      await handleBlobByType(blob, base, head, blob.size);
+    }
+    await waitForAcks();
+  }
+
+  async function processFile(file, name, depth){
+    if (depth > 8) return;
+
+    const headSize = Math.min(16, file.size);
+    const headBuf = await file.slice(0, headSize).arrayBuffer();
+    const head = new Uint8Array(headBuf);
+
+    if (isZipHead(head)){
+      let entries;
+      try {
+        entries = await readZipDirectory(file);
+      } catch(e) {
+        await handleBlobByType(file, name, head, file.size);
+        return;
+      }
+
+      const hasPpt = entries.some(e => e.path === 'ppt/presentation.xml') ||
+                     entries.some(e => /^ppt\/slides\/slide\d+\.xml$/.test(e.path));
+
+      if (hasPpt){
+        await handlePptx(file, entries, name);
+        return;
+      }
+
+      let count = 0;
+      for (const entry of entries){
+        if (entry.dir) continue;
+        const base = entry.path.split('/').pop();
+        if (!base || base.startsWith('.') || entry.path.indexOf('__MACOSX') !== -1) continue;
+
+        try {
+          await processEntry(file, entry, base, depth + 1);
+          count++;
+          if (count % 15 === 0) emitProgress('正在解包：' + name + '（' + count + ' 项）');
+        } catch(e) {}
+      }
+
+      sendBatch();
+      await waitForAcks();
+      return;
+    }
+
+    await handleBlobByType(file, name, head, file.size);
+  }
+
+  self.onmessage = async function(e){
+    const data = e.data;
+    if (data.type === 'ack'){
+      onAck();
+      return;
+    }
+
+    if (data.type === 'run'){
+      const { file, name } = data;
+      try {
+        emitProgress('正在解包：' + name);
+        await processFile(file, name, 0);
+        sendBatch();
+        await waitForAcks();
+        post({ type:'done' });
+      } catch(err){
+        sendBatch();
+        await waitForAcks();
+        post({ type:'done', error: String(err && err.message || err) });
+      }
+    }
+  };
+}
+
+const workerUrl = URL.createObjectURL(new Blob(['(' + workerMain.toString() + ')();'], { type:'application/javascript' }));
+
+/* ==================== 主线程状态 ==================== */
+const state = {
+  images: [],
+  videos: [],
+  ppts: [],
+  tab: 'images',
+  renderedImages: 0,
+  renderedVideos: 0,
+  renderedPpts: 0,
+  limitImages: 90,
+  limitVideos: 40,
+  limitPpts: 30
+};
+
+const $ = id => document.getElementById(id);
+const el = (tag, cls) => { const e = document.createElement(tag); if (cls) e.className = cls; return e; };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+function setStatus(msg, type){
+  const bar = $('statusBar');
+  bar.classList.toggle('busy', type === 'busy');
+  bar.classList.toggle('err', type === 'err');
+  $('statusText').textContent = msg;
+}
+
+function updateCounts(){
+  $('cntImages').textContent = state.images.length;
+  $('cntVideos').textContent = state.videos.length;
+  $('cntPpts').textContent = state.ppts.length;
+  $('clearBtn').style.display =
+    (state.images.length || state.videos.length || state.ppts.length) ? 'inline-block' : 'none';
+}
+
+/* ==================== 导入队列 & Worker 调度 ==================== */
+let importQueue = [];
+let currentWorker = null;
+let processing = false;
+
+function enqueueFiles(files){
+  for (const f of files) importQueue.push(f);
+  if (!processing) startNextImport();
+}
+
+function startNextImport(){
+  if (!importQueue.length){
+    processing = false;
+    updateStatusAfterImport();
+    return;
+  }
+  processing = true;
+  const file = importQueue.shift();
+  setStatus('正在解包：' + file.name, 'busy');
+
+  const worker = new Worker(workerUrl);
+  currentWorker = worker;
+
+  worker.onmessage = function(e){
+    if (worker !== currentWorker) return;
+    const msg = e.data;
+
+    if (msg.type === 'batch'){
+      handleMediaBatch(msg.items);
+      worker.postMessage({ type:'ack' });
+    } else if (msg.type === 'ppt'){
+      handlePptResult(msg);
+      worker.postMessage({ type:'ack' });
+    } else if (msg.type === 'doc'){
+      handleDocResult(msg);
+      worker.postMessage({ type:'ack' });
+    } else if (msg.type === 'progress'){
+      setStatus(msg.text, 'busy');
+    } else if (msg.type === 'done'){
+      worker.onmessage = null;
+      worker.onerror = null;
+      worker.terminate();
+      if (currentWorker === worker) currentWorker = null;
+      startNextImport();
+    }
+  };
+
+  worker.onerror = function(err){
+    console.error(err);
+    worker.terminate();
+    if (currentWorker === worker) currentWorker = null;
+    setStatus('处理出错：' + file.name, 'err');
+    startNextImport();
+  };
+
+  worker.postMessage({ type:'run', file, name: file.name });
+}
+
+function cancelImport(){
+  if (currentWorker){
+    currentWorker.onmessage = null;
+    currentWorker.onerror = null;
+    currentWorker.terminate();
+    currentWorker = null;
+  }
+  importQueue = [];
+  processing = false;
+}
+
+function handleMediaBatch(items){
+  for (const it of items){
+    const url = URL.createObjectURL(it.blob);
+    if (it.kind === 'image'){
+      let thumbUrl = url;
+      if (it.thumbBlob) thumbUrl = URL.createObjectURL(it.thumbBlob);
+      state.images.push({ name: it.name, url, thumbUrl, size: it.size });
+    } else if (it.kind === 'video'){
+      state.videos.push({ name: it.name, url, size: it.size });
+    }
+  }
+  updateCounts();
+  scheduleRender();
+}
+
+function handlePptResult(msg){
+  const slides = (msg.slides || []).map(s => ({
+    images: (s.images || []).map(b => URL.createObjectURL(b)),
+    texts: s.texts || []
+  }));
+  state.ppts.push({ name: msg.name, type:'ppt', slides });
+  updateCounts();
+  scheduleRender();
+}
+
+function handleDocResult(msg){
+  state.ppts.push({
+    name: msg.name,
+    type: 'pdf',
+    blob: msg.blob,
+    url: URL.createObjectURL(msg.blob),
+    slides: []
+  });
+  updateCounts();
+  scheduleRender();
+}
+
+function updateStatusAfterImport(){
+  setStatus(`完成 · 图片 ${state.images.length} · 视频 ${state.videos.length} · PPT/文档 ${state.ppts.length}`);
+}
+
+$('fileInput').addEventListener('change', function(e){
+  const files = Array.prototype.slice.call(e.target.files || []);
+  e.target.value = '';
+  if (!files.length) return;
+  enqueueFiles(files);
+});
+
+$('clearBtn').addEventListener('click', function(){
+  cancelImport();
+  state.images.forEach(x => {
+    if (x.thumbUrl && x.thumbUrl !== x.url) URL.revokeObjectURL(x.thumbUrl);
+    URL.revokeObjectURL(x.url);
+  });
+  state.videos.forEach(x => URL.revokeObjectURL(x.url));
+  state.ppts.forEach(p => {
+    if (p.type === 'pdf' && p.url) URL.revokeObjectURL(p.url);
+    else p.slides.forEach(s => s.images.forEach(u => URL.revokeObjectURL(u)));
+  });
+
+  state.images = [];
+  state.videos = [];
+  state.ppts = [];
+  state.renderedImages = 0;
+  state.renderedVideos = 0;
+  state.renderedPpts = 0;
+  state.limitImages = 90;
+  state.limitVideos = 40;
+  state.limitPpts = 30;
+
+  $('grid-images').innerHTML = '';
+  $('grid-videos').innerHTML = '';
+  $('list-ppts').innerHTML = '';
+
+  updateCounts();
+  renderActivePaneIncremental();
+  updateEmptyStates();
+  setStatus('已清空，可重新导入');
+});
+
+/* ==================== 增量分页渲染 ==================== */
+let renderScheduled = false;
+
+function scheduleRender(){
+  if (renderScheduled) return;
+  renderScheduled = true;
+  requestAnimationFrame(() => {
+    renderScheduled = false;
+    renderActivePaneIncremental();
+  });
+}
+
+function renderActivePaneIncremental(){
+  if (state.tab === 'images') renderImagesIncremental();
+  else if (state.tab === 'videos') renderVideosIncremental();
+  else renderPptsIncremental();
+  updateEmptyStates();
+}
+
+function updateMore(id, rendered, total){
+  const wrap = $(id);
+  if (!wrap) return;
+  const btn = wrap.querySelector('.more-btn');
+  if (total > rendered){
+    wrap.style.display = 'block';
+    btn.textContent = `加载更多（已显示 ${rendered} / ${total}）`;
+  } else {
+    wrap.style.display = 'none';
+  }
+}
+
+function renderImagesIncremental(){
+  const target = Math.min(state.images.length, state.limitImages);
+  const from = state.renderedImages;
+  if (target > from){
+    const grid = $('grid-images');
+    const frag = document.createDocumentFragment();
+    for (let i = from; i < target; i++){
+      const it = state.images[i];
+      const cell = el('div', 'cell');
+      const img = el('img');
+      img.src = it.thumbUrl || it.url;
+      img.loading = 'lazy';
+      img.decoding = 'async';
+      img.alt = it.name;
+      cell.appendChild(img);
+      cell.addEventListener('click', () => openImageViewer(i));
+      frag.appendChild(cell);
+    }
+    grid.appendChild(frag);
+    state.renderedImages = target;
+  }
+  updateMore('more-images', state.renderedImages, state.images.length);
+}
+
+function renderVideosIncremental(){
+  const target = Math.min(state.videos.length, state.limitVideos);
+  const from = state.renderedVideos;
+  if (target > from){
+    const grid = $('grid-videos');
+    const frag = document.createDocumentFragment();
+    for (let i = from; i < target; i++){
+      const it = state.videos[i];
+      const card = el('div', 'vcard');
+      card.innerHTML =
+        '<div class="vthumb"><div class="play-badge">▶</div></div>' +
+        '<div class="vname">' + esc(it.name) + '</div>';
+      card.addEventListener('click', () => openVideo(i));
+      frag.appendChild(card);
+    }
+    grid.appendChild(frag);
+    state.renderedVideos = target;
+  }
+  updateMore('more-videos', state.renderedVideos, state.videos.length);
+}
+
+function renderPptsIncremental(){
+  const target = Math.min(state.ppts.length, state.limitPpts);
+  const from = state.renderedPpts;
+  if (target > from){
+    const list = $('list-ppts');
+    for (let i = from; i < target; i++){
+      const p = state.ppts[i];
+      const isPdf = p.type === 'pdf';
+      const card = el('div', 'pcard');
+      card.innerHTML =
+        '<div class="picon">' + (isPdf ? '📄' : '▤') + '</div>' +
+        '<div class="pinfo">' +
+          '<div class="pn">' + esc(p.name) + '</div>' +
+          '<div class="ps">' +
+            (isPdf ? 'PDF 文档 · 点击查看' : ((p.slides.length || 0) + ' 页 · 点击查看内容')) +
+          '</div>' +
+        '</div>';
+      card.addEventListener('click', () => openPpt(i));
+      list.appendChild(card);
+    }
+    state.renderedPpts = target;
+  }
+  updateMore('more-ppts', state.renderedPpts, state.ppts.length);
+}
+
+function updateEmptyStates(){
+  $('empty-images').style.display = state.images.length ? 'none' : 'block';
+  $('empty-videos').style.display = state.videos.length ? 'none' : 'block';
+  $('empty-ppts').style.display = state.ppts.length ? 'none' : 'block';
+}
+
+document.querySelectorAll('.tab').forEach(btn => {
+  btn.addEventListener('click', function(){
+    state.tab = this.dataset.tab;
+    document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b === this));
+    document.querySelectorAll('.pane').forEach(p => p.classList.remove('active'));
+    $('pane-' + state.tab).classList.add('active');
+    renderActivePaneIncremental();
+  });
+});
+
+document.querySelectorAll('.more-btn').forEach(btn => {
+  btn.addEventListener('click', function(){
+    const pane = this.dataset.pane;
+    if (pane === 'images') state.limitImages += 90;
+    else if (pane === 'videos') state.limitVideos += 40;
+    else state.limitPpts += 30;
+    renderActivePaneIncremental();
+  });
+});
+
+/* ==================== 图片查看器 ==================== */
+const imgViewer = $('imgViewer');
+const imgStage = $('imgStage');
+const imgTrack = $('imgTrack');
+const imgPrevEl = $('imgPrev');
+const imgCurrEl = $('imgCurr');
+const imgNextEl = $('imgNext');
+
+let imgItems = null;
+let curIdx = 0;
+let W = 0, H = 0;
+let trackX = 0;
+let scale = 1, tx = 0, ty = 0;
+let dispW = 0, dispH = 0;
+
+let trackAnimId = null;
+let tfAnimId = null;
+let moveRaf = null;
+
+let gesture = null;
+let lastTapTime = 0;
+let lastTapPos = { x: 0, y: 0 };
+let lastTouchTime = 0;
+
+function cancelTrackAnim(){ if (trackAnimId){ cancelAnimationFrame(trackAnimId); trackAnimId = null; } }
+function cancelTfAnim(){ if (tfAnimId){ cancelAnimationFrame(tfAnimId); tfAnimId = null; } }
+function cancelMoveRender(){ if (moveRaf){ cancelAnimationFrame(moveRaf); moveRaf = null; } }
+function cancelAllAnim(){ cancelTrackAnim(); cancelTfAnim(); cancelMoveRender(); }
+
+function applyTrack(){
+  imgTrack.style.transform = 'translate3d(' + trackX + 'px,0,0)';
+}
+function applyCurr(){
+  imgCurrEl.style.transform = 'translate3d(' + tx + 'px,' + ty + 'px,0) scale(' + scale + ')';
+}
+function resetCurrTransform(){
+  scale = 1; tx = 0; ty = 0;
+  applyCurr();
+}
+function scheduleMoveRender(){
+  if (moveRaf) return;
+  moveRaf = requestAnimationFrame(() => {
+    moveRaf = null;
+    applyTrack();
+    applyCurr();
+  });
+}
+function flushMoveRender(){
+  cancelMoveRender();
+  applyTrack();
+  applyCurr();
+}
+
+function getBounds(s){
+  const iw = dispW || W;
+  const ih = dispH || H;
+  const maxX = Math.max(0, (iw * s - W) / 2);
+  const maxY = Math.max(0, (ih * s - H) / 2);
+  return { maxX, maxY };
+}
+
+function updateCurrImgSize(){
+  if (imgCurrEl.naturalWidth){
+    dispW = imgCurrEl.clientWidth || W;
+    dispH = imgCurrEl.clientHeight || H;
+  }
+}
+
+function setupImages(){
+  if (!imgItems || !imgItems.length) return;
+  const len = imgItems.length;
+  curIdx = ((curIdx % len) + len) % len;
+  const prevIdx = (curIdx - 1 + len) % len;
+  const nextIdx = (curIdx + 1) % len;
+
+  imgPrevEl.src = imgItems[prevIdx].url;
+  imgNextEl.src = imgItems[nextIdx].url;
+  imgCurrEl.src = imgItems[curIdx].url;
+
+  imgPrevEl.style.transform = '';
+  imgNextEl.style.transform = '';
+  resetCurrTransform();
+
+  $('imgCounter').textContent = (curIdx + 1) + ' / ' + len;
+  $('imgName').textContent = imgItems[curIdx].name;
+
+  dispW = W; dispH = H;
+  imgCurrEl.onload = function(){
+    updateCurrImgSize();
+  };
+  if (imgCurrEl.complete && imgCurrEl.naturalWidth) updateCurrImgSize();
+}
+
+function openImageViewer(i){
+  imgItems = state.images.slice();
+  if (!imgItems.length) return;
+  curIdx = i;
+  imgViewer.classList.add('show');
+  document.body.classList.add('locked');
+
+  requestAnimationFrame(() => {
+    const rect = imgStage.getBoundingClientRect();
+    W = rect.width || window.innerWidth;
+    H = rect.height || window.innerHeight;
+    trackX = -W;
+    applyTrack();
+    setupImages();
+  });
+}
+
+function closeImageViewer(){
+  cancelAllAnim();
+  gesture = null;
+  imgViewer.classList.remove('show');
+  document.body.classList.remove('locked');
+  imgPrevEl.src = '';
+  imgCurrEl.src = '';
+  imgNextEl.src = '';
+  imgItems = null;
+}
+
+$('imgClose').addEventListener('click', closeImageViewer);
+$('imgReset').addEventListener('click', () => {
+  cancelAllAnim();
+  animateTransform(1, 0, 0, 240);
+});
+
+function animateTrack(targetX, duration, cb){
+  cancelTrackAnim();
+  const startX = trackX;
+  const start = performance.now();
+  function step(now){
+    const t = Math.min(1, (now - start) / duration);
+    const e = 1 - Math.pow(1 - t, 3);
+    trackX = startX + (targetX - startX) * e;
+    applyTrack();
+    if (t < 1){
+      trackAnimId = requestAnimationFrame(step);
+    } else {
+      trackAnimId = null;
+      if (cb) cb();
+    }
+  }
+  trackAnimId = requestAnimationFrame(step);
+}
+
+function animateTransform(ts, ttx, tty, duration, cb){
+  cancelTfAnim();
+  const s0 = scale, x0 = tx, y0 = ty;
+  const start = performance.now();
+  function step(now){
+    const t = Math.min(1, (now - start) / duration);
+    const e = 1 - Math.pow(1 - t, 3);
+    scale = s0 + (ts - s0) * e;
+    tx = x0 + (ttx - x0) * e;
+    ty = y0 + (tty - y0) * e;
+    applyCurr();
+    if (t < 1){
+      tfAnimId = requestAnimationFrame(step);
+    } else {
+      tfAnimId = null;
+      if (cb) cb();
+    }
+  }
+  tfAnimId = requestAnimationFrame(step);
+}
+
+function switchTo(dir){
+  if (!imgItems || !imgItems.length) return;
+  cancelAllAnim();
+  if (Math.abs(scale - 1) > 0.01 || tx || ty){
+    resetCurrTransform();
+  }
+
+  const len = imgItems.length;
+  if (len <= 1){
+    animateTrack(-W, 220);
+    return;
+  }
+
+  if (dir === 'next'){
+    animateTrack(-2 * W, 260, () => {
+      curIdx = (curIdx + 1) % len;
+      setupImages();
+      trackX = -W;
+      applyTrack();
+    });
+  } else {
+    animateTrack(0, 260, () => {
+      curIdx = (curIdx - 1 + len) % len;
+      setupImages();
+      trackX = -W;
+      applyTrack();
+    });
+  }
+}
+
+function springBack(){
+  cancelTfAnim();
+  if (Math.abs(scale - 1) < 0.01){
+    if (tx || ty) animateTransform(1, 0, 0, 220);
+    return;
+  }
+  if (scale < 1){
+    animateTransform(1, 0, 0, 240);
+    return;
+  }
+  const b = getBounds(scale);
+  const targetTx = clamp(tx, -b.maxX, b.maxX);
+  const targetTy = clamp(ty, -b.maxY, b.maxY);
+  if (Math.abs(targetTx - tx) > 0.5 || Math.abs(targetTy - ty) > 0.5){
+    animateTransform(scale, targetTx, targetTy, 240);
+  }
+}
+
+function toggleZoomAt(clientX, clientY){
+  cancelAllAnim();
+  if (Math.abs(trackX + W) > 1){
+    trackX = -W;
+    applyTrack();
+  }
+  const rect = imgStage.getBoundingClientRect();
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+  const Mx = clientX - cx;
+  const My = clientY - cy;
+
+  if (scale > 1.05){
+    animateTransform(1, 0, 0, 260);
+    return;
+  }
+
+  const s2 = 2.5;
+  const p0x = (Mx - tx) / scale;
+  const p0y = (My - ty) / scale;
+  const rawTx = Mx - s2 * p0x;
+  const rawTy = My - s2 * p0y;
+  const b = getBounds(s2);
+  animateTransform(s2, clamp(rawTx, -b.maxX, b.maxX), clamp(rawTy, -b.maxY, b.maxY), 280);
+}
+
+function touchDist(t){
+  const dx = t[0].clientX - t[1].clientX;
+  const dy = t[0].clientY - t[1].clientY;
+  return Math.sqrt(dx * dx + dy * dy);
+}
+function touchMid(t){
+  return { x: (t[0].clientX + t[1].clientX) / 2, y: (t[0].clientY + t[1].clientY) / 2 };
+}
+
+imgStage.addEventListener('touchstart', function(e){
+  lastTouchTime = Date.now();
+  cancelAllAnim();
+
+  if (e.touches.length === 2){
+    if (e.cancelable) e.preventDefault();
+    const rect = imgStage.getBoundingClientRect();
+    W = rect.width; H = rect.height;
+    if (Math.abs(trackX + W) > 1){ trackX = -W; applyTrack(); }
+    const mid = touchMid(e.touches);
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    gesture = {
+      type: 'pinch', rect,
+      d0: touchDist(e.touches),
+      M0x: mid.x - cx, M0y: mid.y - cy,
+      s0: scale, tx0: tx, ty0: ty
+    };
+    return;
+  }
+
+  if (e.touches.length === 1){
+    const t = e.touches[0];
+    const rect = imgStage.getBoundingClientRect();
+    W = rect.width; H = rect.height;
+    gesture = {
+      type: scale > 1.01 ? 'pan' : 'swipe',
+      startX: t.clientX, startY: t.clientY,
+      startTrackX: trackX, startTx: tx, startTy: ty,
+      lastX: t.clientX, lastY: t.clientY,
+      lastTime: performance.now(), vx: 0, vy: 0, moved: false, rect
+    };
+  }
+}, { passive: false });
+
+imgStage.addEventListener('touchmove', function(e){
+  if (e.cancelable) e.preventDefault();
+  if (!gesture) return;
+  const now = performance.now();
+
+  if (gesture.type === 'pinch' && e.touches.length === 2){
+    const d = touchDist(e.touches);
+    if (gesture.d0 > 0){
+      let s = gesture.s0 * (d / gesture.d0);
+      s = clamp(s, 0.6, 6);
+      const mid = touchMid(e.touches);
+      const rect = gesture.rect;
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const Mx = mid.x - cx;
+      const My = mid.y - cy;
+      const p0x = (gesture.M0x - gesture.tx0) / gesture.s0;
+      const p0y = (gesture.M0y - gesture.ty0) / gesture.s0;
+      scale = s;
+      tx = Mx - s * p0x;
+      ty = My - s * p0y;
+      scheduleMoveRender();
+    }
+    return;
+  }
+
+  if (gesture.type === 'pan' && e.touches.length === 1){
+    const t = e.touches[0];
+    const dx = t.clientX - gesture.startX;
+    const dy = t.clientY - gesture.startY;
+    if (Math.abs(dx) > 6 || Math.abs(dy) > 6) gesture.moved = true;
+    const b = getBounds(scale);
+    let ntx = gesture.startTx + dx;
+    let nty = gesture.startTy + dy;
+    if (ntx > b.maxX) ntx = b.maxX + (ntx - b.maxX) * 0.32;
+    if (ntx < -b.maxX) ntx = -b.maxX + (ntx + b.maxX) * 0.32;
+    if (nty > b.maxY) nty = b.maxY + (nty - b.maxY) * 0.32;
+    if (nty < -b.maxY) nty = -b.maxY + (nty + b.maxY) * 0.32;
+    tx = ntx; ty = nty;
+    const dt = now - gesture.lastTime;
+    if (dt > 0){
+      const nvx = (t.clientX - gesture.lastX) / dt;
+      const nvy = (t.clientY - gesture.lastY) / dt;
+      gesture.vx = gesture.vx * 0.6 + nvx * 0.4;
+      gesture.vy = gesture.vy * 0.6 + nvy * 0.4;
+    }
+    gesture.lastX = t.clientX; gesture.lastY = t.clientY; gesture.lastTime = now;
+    scheduleMoveRender();
+    return;
+  }
+
+  if (gesture.type === 'swipe' && e.touches.length === 1){
+    const t = e.touches[0];
+    const dx = t.clientX - gesture.startX;
+    if (Math.abs(dx) > 6) gesture.moved = true;
+    let ntx = gesture.startTrackX + dx;
+    if (ntx > 0) ntx = ntx * 0.3;
+    if (ntx < -2 * W) ntx = -2 * W + (ntx + 2 * W) * 0.3;
+    trackX = ntx;
+    const dt = now - gesture.lastTime;
+    if (dt > 0){
+      const nvx = (t.clientX - gesture.lastX) / dt;
+      gesture.vx = gesture.vx * 0.6 + nvx * 0.4;
+    }
+    gesture.lastX = t.clientX; gesture.lastY = t.clientY; gesture.lastTime = now;
+    scheduleMoveRender();
+  }
+}, { passive: false });
+
+imgStage.addEventListener('touchend', function(e){
+  if (e.touches.length > 0){
+    if (gesture && gesture.type === 'pinch'){
+      const t = e.touches[0];
+      const rect = imgStage.getBoundingClientRect();
+      gesture = {
+        type: 'pan',
+        startX: t.clientX, startY: t.clientY,
+        startTrackX: trackX, startTx: tx, startTy: ty,
+        lastX: t.clientX, lastY: t.clientY,
+        lastTime: performance.now(), vx: 0, vy: 0, moved: false, rect
+      };
+    }
+    return;
+  }
+
+  if (!gesture) return;
+  const g = gesture;
+  gesture = null;
+  flushMoveRender();
+  const t = e.changedTouches[0];
+  lastTouchTime = Date.now();
+
+  if (!g.moved){
+    const now = Date.now();
+    const dx = t.clientX - lastTapPos.x;
+    const dy = t.clientY - lastTapPos.y;
+    if (now - lastTapTime < 320 && Math.abs(dx) < 40 && Math.abs(dy) < 40){
+      toggleZoomAt(t.clientX, t.clientY);
+      lastTapTime = 0;
+    } else {
+      lastTapTime = now;
+      lastTapPos = { x: t.clientX, y: t.clientY };
+    }
+    if (g.type === 'swipe' && Math.abs(trackX + W) > 1){
+      animateTrack(-W, 220);
+    }
+    return;
+  }
+
+  if (g.type === 'pinch'){ springBack(); return; }
+
+  if (g.type === 'swipe'){
+    const len = imgItems ? imgItems.length : 1;
+    if (len <= 1){ animateTrack(-W, 240); return; }
+    const vx = g.vx;
+    if (trackX < -W * 1.3 || (vx < -0.45 && trackX < -W * 1.08)){
+      switchTo('next');
+    } else if (trackX > -W * 0.7 || (vx > 0.45 && trackX > -W * 0.92)){
+      switchTo('prev');
+    } else {
+      animateTrack(-W, 240);
+    }
+    return;
+  }
+
+  if (g.type === 'pan'){
+    const b = getBounds(scale);
+    let targetTx = tx + g.vx * 180;
+    let targetTy = ty + g.vy * 180;
+    targetTx = clamp(targetTx, -b.maxX, b.maxX);
+    targetTy = clamp(targetTy, -b.maxY, b.maxY);
+    const dist = Math.hypot(targetTx - tx, targetTy - ty);
+    const duration = clamp(dist * 0.7, 180, 420);
+    animateTransform(scale, targetTx, targetTy, duration);
+  }
+}, { passive: false });
+
+imgStage.addEventListener('wheel', function(e){
+  e.preventDefault();
+  cancelAllAnim();
+  if (Math.abs(trackX + W) > 1){ trackX = -W; applyTrack(); }
+  const rect = imgStage.getBoundingClientRect();
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+  const Mx = e.clientX - cx;
+  const My = e.clientY - cy;
+  const f = e.deltaY < 0 ? 1.15 : 1 / 1.15;
+  let s = clamp(scale * f, 0.6, 6);
+  const p0x = (Mx - tx) / scale;
+  const p0y = (My - ty) / scale;
+  scale = s;
+  tx = Mx - s * p0x;
+  ty = My - s * p0y;
+  if (scale < 1){ springBack(); }
+  else applyCurr();
+}, { passive: false });
+
+imgStage.addEventListener('dblclick', function(e){
+  if (Date.now() - lastTouchTime < 900) return;
+  toggleZoomAt(e.clientX, e.clientY);
+});
+
+function bindNavButton(btn, dir){
+  const stop = e => e.stopPropagation();
+  btn.addEventListener('touchstart', stop, { passive: true });
+  btn.addEventListener('touchmove', stop, { passive: true });
+  btn.addEventListener('touchend', stop, { passive: true });
+  btn.addEventListener('click', function(e){
+    e.stopPropagation();
+    switchTo(dir);
+  });
+}
+bindNavButton($('imgPrevBtn'), 'prev');
+bindNavButton($('imgNextBtn'), 'next');
+
+window.addEventListener('resize', function(){
+  if (imgViewer.classList.contains('show') && imgStage){
+    const rect = imgStage.getBoundingClientRect();
+    W = rect.width; H = rect.height;
+    trackX = -W;
+    applyTrack();
+    resetCurrTransform();
+    updateCurrImgSize();
+  }
+});
+
+/* ==================== 视频查看器 ==================== */
+const vidViewer = $('vidViewer');
+const vidStage = $('vidStage');
+const videoEl = $('videoEl');
+
+let vScale = 1, vTx = 0, vTy = 0;
+let vGesture = null;
+let vAnimId = null;
+let vMoveRaf = null;
+let vLastTapTime = 0;
+let vLastTapPos = { x: 0, y: 0 };
+let vLastTouchTime = 0;
+let vW = 0, vH = 0;
+
+function cancelVAnim(){ if (vAnimId){ cancelAnimationFrame(vAnimId); vAnimId = null; } }
+function cancelVMove(){ if (vMoveRaf){ cancelAnimationFrame(vMoveRaf); vMoveRaf = null; } }
+function applyVideoTransform(){
+  videoEl.style.transform = 'translate3d(' + vTx + 'px,' + vTy + 'px,0) scale(' + vScale + ')';
+}
+function scheduleVideoRender(){
+  if (vMoveRaf) return;
+  vMoveRaf = requestAnimationFrame(() => {
+    vMoveRaf = null;
+    applyVideoTransform();
+  });
+}
+function flushVideoRender(){ cancelVMove(); applyVideoTransform(); }
+function resetVideoTransform(){
+  cancelVAnim(); cancelVMove();
+  vScale = 1; vTx = 0; vTy = 0;
+  applyVideoTransform();
+}
+function vBounds(s){
+  const maxX = Math.max(0, (vW * s - vW) / 2);
+  const maxY = Math.max(0, (vH * s - vH) / 2);
+  return { maxX, maxY };
+}
+function animateVideoTransform(ts, ttx, tty, duration, cb){
+  cancelVAnim();
+  const s0 = vScale, x0 = vTx, y0 = vTy;
+  const start = performance.now();
+  function step(now){
+    const t = Math.min(1, (now - start) / duration);
+    const e = 1 - Math.pow(1 - t, 3);
+    vScale = s0 + (ts - s0) * e;
+    vTx = x0 + (ttx - x0) * e;
+    vTy = y0 + (tty - y0) * e;
+    applyVideoTransform();
+    if (t < 1){ vAnimId = requestAnimationFrame(step); }
+    else { vAnimId = null; if (cb) cb(); }
+  }
+  vAnimId = requestAnimationFrame(step);
+}
+function vSpringBack(){
+  if (Math.abs(vScale - 1) < 0.01){
+    if (vTx || vTy) animateVideoTransform(1, 0, 0, 220);
+    return;
+  }
+  if (vScale < 1){ animateVideoTransform(1, 0, 0, 240); return; }
+  const b = vBounds(vScale);
+  const targetX = clamp(vTx, -b.maxX, b.maxX);
+  const targetY = clamp(vTy, -b.maxY, b.maxY);
+  if (Math.abs(targetX - vTx) > 0.5 || Math.abs(targetY - vTy) > 0.5){
+    animateVideoTransform(vScale, targetX, targetY, 240);
+  }
+}
+function toggleVideoZoom(clientX, clientY){
+  cancelVAnim();
+  const rect = vidStage.getBoundingClientRect();
+  vW = rect.width; vH = rect.height;
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+  const Mx = clientX - cx;
+  const My = clientY - cy;
+  if (vScale > 1.05){ animateVideoTransform(1, 0, 0, 260); return; }
+  const s2 = 2.2;
+  const p0x = (Mx - vTx) / vScale;
+  const p0y = (My - vTy) / vScale;
+  const rawX = Mx - s2 * p0x;
+  const rawY = My - s2 * p0y;
+  const b = vBounds(s2);
+  animateVideoTransform(s2, clamp(rawX, -b.maxX, b.maxX), clamp(rawY, -b.maxY, b.maxY), 280);
+}
+
+function openVideo(i){
+  const it = state.videos[i];
+  if (!it) return;
+  videoEl.src = it.url;
+  videoEl.playbackRate = 1;
+  $('vidTitle').textContent = it.name;
+  document.querySelectorAll('.speed').forEach(b => b.classList.toggle('active', b.dataset.speed === '1'));
+  vidViewer.classList.add('show');
+  document.body.classList.add('locked');
+  resetVideoTransform();
+  const p = videoEl.play();
+  if (p && p.catch) p.catch(() => {});
+}
+
+function closeVideo(){
+  videoEl.pause();
+  videoEl.removeAttribute('src');
+  try { videoEl.load(); } catch(e){}
+  vidViewer.classList.remove('show');
+  document.body.classList.remove('locked');
+  resetVideoTransform();
+  vGesture = null;
+}
+
+$('vidClose').addEventListener('click', closeVideo);
+$('vidReset').addEventListener('click', function(){ animateVideoTransform(1, 0, 0, 240); });
+$('vidFull').addEventListener('click', function(){
+  if (Math.abs(vScale - 1) > 0.01 || vTx || vTy) resetVideoTransform();
+  if (videoEl.requestFullscreen) videoEl.requestFullscreen();
+  else if (videoEl.webkitRequestFullscreen) videoEl.webkitRequestFullscreen();
+  else if (videoEl.webkitEnterFullscreen) videoEl.webkitEnterFullscreen();
+  else if (videoEl.mozRequestFullScreen) videoEl.mozRequestFullScreen();
+});
+
+document.querySelectorAll('.speed').forEach(btn => {
+  btn.addEventListener('click', function(){
+    videoEl.playbackRate = parseFloat(this.dataset.speed);
+    document.querySelectorAll('.speed').forEach(b => b.classList.remove('active'));
+    this.classList.add('active');
+  });
+});
+
+vidStage.addEventListener('touchstart', function(e){
+  vLastTouchTime = Date.now();
+  const rect = vidStage.getBoundingClientRect();
+  vW = rect.width; vH = rect.height;
+  if (e.touches.length === 2){
+    if (e.cancelable) e.preventDefault();
+    cancelVAnim();
+    const mid = touchMid(e.touches);
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    vGesture = { type:'pinch', rect, d0: touchDist(e.touches), M0x: mid.x - cx, M0y: mid.y - cy, s0: vScale, tx0: vTx, ty0: vTy };
+    return;
+  }
+  if (e.touches.length === 1){
+    const t = e.touches[0];
+    if (vScale > 1.01){
+      cancelVAnim();
+      vGesture = { type:'pan', startX: t.clientX, startY: t.clientY, startTx: vTx, startTy: vTy, lastX: t.clientX, lastY: t.clientY, lastTime: performance.now(), vx:0, vy:0, moved:false, rect };
+    } else {
+      vGesture = { type:'tap', startX: t.clientX, startY: t.clientY, moved:false, rect };
+    }
+  }
+}, { passive: false });
+
+vidStage.addEventListener('touchmove', function(e){
+  if (!vGesture) return;
+  const now = performance.now();
+  if (vGesture.type === 'pinch' && e.touches.length === 2){
+    if (e.cancelable) e.preventDefault();
+    const d = touchDist(e.touches);
+    if (vGesture.d0 > 0){
+      let s = clamp(vGesture.s0 * (d / vGesture.d0), 0.6, 4);
+      const mid = touchMid(e.touches);
+      const rect = vGesture.rect;
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const Mx = mid.x - cx;
+      const My = mid.y - cy;
+      const p0x = (vGesture.M0x - vGesture.tx0) / vGesture.s0;
+      const p0y = (vGesture.M0y - vGesture.ty0) / vGesture.s0;
+      vScale = s; vTx = Mx - s * p0x; vTy = My - s * p0y;
+      scheduleVideoRender();
+    }
+    return;
+  }
+  if (vGesture.type === 'pan' && e.touches.length === 1){
+    if (e.cancelable) e.preventDefault();
+    const t = e.touches[0];
+    const dx = t.clientX - vGesture.startX;
+    const dy = t.clientY - vGesture.startY;
+    if (Math.abs(dx) > 6 || Math.abs(dy) > 6) vGesture.moved = true;
+    const b = vBounds(vScale);
+    let nx = vGesture.startTx + dx;
+    let ny = vGesture.startTy + dy;
+    if (nx > b.maxX) nx = b.maxX + (nx - b.maxX) * 0.32;
+    if (nx < -b.maxX) nx = -b.maxX + (nx + b.maxX) * 0.32;
+    if (ny > b.maxY) ny = b.maxY + (ny - b.maxY) * 0.32;
+    if (ny < -b.maxY) ny = -b.maxY + (ny + b.maxY) * 0.32;
+    vTx = nx; vTy = ny;
+    const dt = now - vGesture.lastTime;
+    if (dt > 0){
+      const nvx = (t.clientX - vGesture.lastX) / dt;
+      const nvy = (t.clientY - vGesture.lastY) / dt;
+      vGesture.vx = vGesture.vx * 0.6 + nvx * 0.4;
+      vGesture.vy = vGesture.vy * 0.6 + nvy * 0.4;
+    }
+    vGesture.lastX = t.clientX; vGesture.lastY = t.clientY; vGesture.lastTime = now;
+    scheduleVideoRender();
+    return;
+  }
+  if (vGesture.type === 'tap' && e.touches.length === 1){
+    const t = e.touches[0];
+    const dx = t.clientX - vGesture.startX;
+    const dy = t.clientY - vGesture.startY;
+    if (Math.abs(dx) > 8 || Math.abs(dy) > 8) vGesture.moved = true;
+  }
+}, { passive: false });
+
+vidStage.addEventListener('touchend', function(e){
+  if (e.touches.length > 0){
+    if (vGesture && vGesture.type === 'pinch'){
+      const t = e.touches[0];
+      const rect = vidStage.getBoundingClientRect();
+      vGesture = { type:'pan', startX: t.clientX, startY: t.clientY, startTx: vTx, startTy: vTy, lastX: t.clientX, lastY: t.clientY, lastTime: performance.now(), vx:0, vy:0, moved:false, rect };
+    }
+    return;
+  }
+  if (!vGesture) return;
+  const g = vGesture;
+  vGesture = null;
+  flushVideoRender();
+  vLastTouchTime = Date.now();
+  const t = e.changedTouches[0];
+  if (g.type === 'tap'){
+    if (!g.moved){
+      const now = Date.now();
+      const dx = t.clientX - vLastTapPos.x;
+      const dy = t.clientY - vLastTapPos.y;
+      if (now - vLastTapTime < 320 && Math.abs(dx) < 40 && Math.abs(dy) < 40){
+        toggleVideoZoom(t.clientX, t.clientY);
+        vLastTapTime = 0;
+      } else {
+        vLastTapTime = now;
+        vLastTapPos = { x: t.clientX, y: t.clientY };
+      }
+    }
+    return;
+  }
+  if (g.type === 'pinch'){ vSpringBack(); return; }
+  if (g.type === 'pan'){
+    const b = vBounds(vScale);
+    let targetX = clamp(vTx + g.vx * 180, -b.maxX, b.maxX);
+    let targetY = clamp(vTy + g.vy * 180, -b.maxY, b.maxY);
+    const dist = Math.hypot(targetX - vTx, targetY - vTy);
+    animateVideoTransform(vScale, targetX, targetY, clamp(dist * 0.7, 180, 420));
+  }
+}, { passive: false });
+
+vidStage.addEventListener('dblclick', function(e){
+  if (Date.now() - vLastTouchTime < 900) return;
+  toggleVideoZoom(e.clientX, e.clientY);
+});
+
+vidStage.addEventListener('wheel', function(e){
+  e.preventDefault();
+  cancelVAnim();
+  const rect = vidStage.getBoundingClientRect();
+  vW = rect.width; vH = rect.height;
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+  const Mx = e.clientX - cx;
+  const My = e.clientY - cy;
+  const f = e.deltaY < 0 ? 1.15 : 1 / 1.15;
+  let s = clamp(vScale * f, 0.6, 4);
+  const p0x = (Mx - vTx) / vScale;
+  const p0y = (My - vTy) / vScale;
+  vScale = s; vTx = Mx - s * p0x; vTy = My - s * p0y;
+  if (vScale < 1) vSpringBack();
+  else applyVideoTransform();
+}, { passive: false });
+
+/* ==================== PPT / PDF 查看器（优化手势：未放大时可自由滚动） ==================== */
+const pptViewer = $('pptViewer');
+const pptBody = $('pptBody');
+let currentPdfRenderTasks = [];
+let currentPdfDoc = null;
+
+function clearPdfView(){
+  currentPdfRenderTasks.forEach(t => {
+    try { t.cancel(); } catch(e){}
+  });
+  currentPdfRenderTasks = [];
+  if (currentPdfDoc){
+    try { currentPdfDoc.destroy(); } catch(e){}
+    currentPdfDoc = null;
+  }
+}
+
+function setupPdfPageZoom(wrapper, canvas){
+  let scale = 1;
+  const minScale = 1;
+  const maxScale = 4;
+  let translateX = 0;
+  let translateY = 0;
+
+  function syncTouchAction(){
+    const act = scale > 1.01 ? 'none' : 'pan-y';
+    canvas.style.touchAction = act;
+    wrapper.style.touchAction = act;
+  }
+
+  function clampTranslate(){
+    if (scale <= 1.01){
+      translateX = 0;
+      translateY = 0;
+      return;
+    }
+    const cw = canvas.clientWidth || 1;
+    const ch = canvas.clientHeight || 1;
+    const maxX = Math.max(0, (cw * scale - cw) / 2);
+    const maxY = Math.max(0, (ch * scale - ch) / 2);
+    translateX = clamp(translateX, -maxX, maxX);
+    translateY = clamp(translateY, -maxY, maxY);
+  }
+
+  function updateTransform(){
+    clampTranslate();
+    canvas.style.transform = 'translate3d(' + translateX + 'px,' + translateY + 'px,0) scale(' + scale + ')';
+    syncTouchAction();
+  }
+  function updateLabel(){
+    const label = wrapper.querySelector('.pdf-zoom-level');
+    if (label) label.textContent = Math.round(scale * 100) + '%';
+  }
+  function resetZoom(){
+    scale = 1; translateX = 0; translateY = 0;
+    updateTransform(); updateLabel();
+  }
+  function zoomIn(){
+    if (scale < maxScale){
+      scale = Math.min(maxScale, scale + 0.25);
+      updateTransform(); updateLabel();
+    }
+  }
+  function zoomOut(){
+    if (scale > minScale){
+      scale = Math.max(minScale, scale - 0.25);
+      if (scale <= 1.01){ scale = 1; translateX = 0; translateY = 0; }
+      updateTransform(); updateLabel();
+    }
+  }
+
+  canvas.addEventListener('wheel', function(e){
+    e.preventDefault();
+    const delta = e.deltaY > 0 ? -0.15 : 0.15;
+    const newScale = Math.min(maxScale, Math.max(minScale, scale + delta));
+    if (newScale !== scale){
+      scale = newScale;
+      if (scale <= 1.01){ scale = 1; translateX = 0; translateY = 0; }
+      updateTransform(); updateLabel();
+    }
+  }, { passive: false });
+
+  // 鼠标拖拽
+  let isDragging = false;
+  let startX = 0, startY = 0, startTx = 0, startTy = 0;
+  canvas.addEventListener('mousedown', function(e){
+    if (scale <= 1.01) return;
+    isDragging = true;
+    startX = e.clientX; startY = e.clientY;
+    startTx = translateX; startTy = translateY;
+    e.preventDefault();
+  });
+  document.addEventListener('mousemove', function(e){
+    if (!isDragging) return;
+    translateX = startTx + (e.clientX - startX);
+    translateY = startTy + (e.clientY - startY);
+    updateTransform();
+  });
+  document.addEventListener('mouseup', function(){
+    isDragging = false;
+  });
+
+  // 触摸手势
+  let pinchDist0 = 0, pinchScale0 = 1, pinchTx0 = 0, pinchTy0 = 0;
+  let pinchM0x = 0, pinchM0y = 0;
+  let pinchRect = null;
+  let isPinching = false;
+  let isPanning = false;
+  let panStartX = 0, panStartY = 0, panTx0 = 0, panTy0 = 0;
+
+  canvas.addEventListener('touchstart', function(e){
+    const t = e.touches;
+
+    if (t.length === 2){
+      if (e.cancelable) e.preventDefault();
+      isPinching = true;
+      isPanning = false;
+      const rect = canvas.getBoundingClientRect();
+      pinchRect = rect;
+      pinchDist0 = Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+      pinchScale0 = scale;
+      pinchTx0 = translateX;
+      pinchTy0 = translateY;
+      const midX = (t[0].clientX + t[1].clientX) / 2;
+      const midY = (t[0].clientY + t[1].clientY) / 2;
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      pinchM0x = midX - cx;
+      pinchM0y = midY - cy;
+      return;
+    }
+
+    if (t.length === 1){
+      // 只有已经放大时才接管单指拖动；未放大时交给浏览器滚动
+      if (scale > 1.01){
+        if (e.cancelable) e.preventDefault();
+        isPanning = true;
+        panStartX = t[0].clientX;
+        panStartY = t[0].clientY;
+        panTx0 = translateX;
+        panTy0 = translateY;
+      } else {
+        isPanning = false;
+      }
+    }
+  }, { passive: false });
+
+  canvas.addEventListener('touchmove', function(e){
+    const t = e.touches;
+
+    if (isPinching && t.length === 2 && pinchDist0 > 0){
+      if (e.cancelable) e.preventDefault();
+      const dist = Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+      const s = clamp(pinchScale0 * (dist / pinchDist0), minScale, maxScale);
+      const rect = pinchRect || canvas.getBoundingClientRect();
+      const midX = (t[0].clientX + t[1].clientX) / 2;
+      const midY = (t[0].clientY + t[1].clientY) / 2;
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const Mx = midX - cx;
+      const My = midY - cy;
+      const p0x = (pinchM0x - pinchTx0) / pinchScale0;
+      const p0y = (pinchM0y - pinchTy0) / pinchScale0;
+      scale = s;
+      translateX = Mx - s * p0x;
+      translateY = My - s * p0y;
+      updateTransform(); updateLabel();
+      return;
+    }
+
+    if (isPanning && t.length === 1 && scale > 1.01){
+      if (e.cancelable) e.preventDefault();
+      translateX = panTx0 + (t[0].clientX - panStartX);
+      translateY = panTy0 + (t[0].clientY - panStartY);
+      updateTransform();
+    }
+    // 未放大时不做任何处理，让 #pptBody 自然滚动
+  }, { passive: false });
+
+  canvas.addEventListener('touchend', function(e){
+    const remaining = e.touches.length;
+
+    if (isPinching){
+      if (remaining < 2){
+        isPinching = false;
+        pinchDist0 = 0;
+        // 缩放结束：若接近 1 倍则自动回正并恢复滚动
+        if (scale <= 1.05){
+          resetZoom();
+        } else {
+          updateTransform(); updateLabel();
+        }
+        // 若还剩一根手指，且已经放大，则转为拖动
+        if (remaining === 1 && scale > 1.01){
+          const t = e.touches[0];
+          isPanning = true;
+          panStartX = t.clientX;
+          panStartY = t.clientY;
+          panTx0 = translateX;
+          panTy0 = translateY;
+        }
+      }
+      return;
+    }
+
+    if (remaining === 0){
+      isPanning = false;
+    }
+  }, { passive: false });
+
+  canvas.addEventListener('dblclick', function(e){
+    e.preventDefault();
+    if (scale > 1.01) resetZoom();
+    else {
+      scale = 2.2;
+      updateTransform();
+      updateLabel();
+    }
+  });
+
+  const btnIn = wrapper.querySelector('.btn-zoom-in');
+  const btnOut = wrapper.querySelector('.btn-zoom-out');
+  const btnReset = wrapper.querySelector('.btn-reset');
+  if (btnIn) btnIn.addEventListener('click', e => { e.stopPropagation(); zoomIn(); });
+  if (btnOut) btnOut.addEventListener('click', e => { e.stopPropagation(); zoomOut(); });
+  if (btnReset) btnReset.addEventListener('click', e => { e.stopPropagation(); resetZoom(); });
+
+  syncTouchAction();
+  updateLabel();
+}
+
+async function renderPdfToContainer(blob){
+  const pdfjsLib = await loadPdfJs();
+  const arrayBuffer = await blob.arrayBuffer();
+  const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+  currentPdfDoc = pdf;
+  const totalPages = pdf.numPages;
+  $('pptTitle').textContent = ($('pptTitle').textContent || 'PDF') + ' · 共 ' + totalPages + ' 页';
+
+  pptBody.innerHTML = '';
+  pptBody.classList.add('pdf-mode');
+
+  for (let pageNum = 1; pageNum <= totalPages; pageNum++){
+    if (!pptViewer.classList.contains('show')) return;
+
+    const page = await pdf.getPage(pageNum);
+    const baseScale = 1.5;
+    const viewport = page.getViewport({ scale: baseScale });
+
+    const wrapper = document.createElement('div');
+    wrapper.className = 'pdf-page-wrapper';
+
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    canvas.width = viewport.width;
+    canvas.height = viewport.height;
+    canvas.style.width = '100%';
+    canvas.style.height = 'auto';
+
+    const controls = document.createElement('div');
+    controls.className = 'pdf-page-controls';
+    controls.innerHTML =
+      '<button class="btn-zoom-out">−</button>' +
+      '<span class="pdf-zoom-level">100%</span>' +
+      '<button class="btn-zoom-in">＋</button>' +
+      '<button class="btn-reset" style="font-size:11px;">重置</button>';
+
+    wrapper.appendChild(canvas);
+    wrapper.appendChild(controls);
+    pptBody.appendChild(wrapper);
+
+    try {
+      const renderTask = page.render({ canvasContext: ctx, viewport });
+      currentPdfRenderTasks.push(renderTask);
+      await renderTask.promise;
+      setupPdfPageZoom(wrapper, canvas);
+    } catch(err){
+      if (err && err.name === 'RenderingCancelledException') return;
+      wrapper.innerHTML = '<div class="pdf-error">第 ' + pageNum + ' 页渲染失败</div>';
+    }
+
+    await new Promise(r => setTimeout(r, 0));
+  }
+}
+
+function openPpt(i){
+  const p = state.ppts[i];
+  if (!p) return;
+  clearPdfView();
+  $('pptTitle').textContent = p.name;
+  pptBody.innerHTML = '';
+  pptBody.classList.remove('pdf-mode');
+  $('pptOpenNew').style.display = 'none';
+
+  if (p.type === 'pdf'){
+    pptViewer.classList.add('show');
+    document.body.classList.add('locked');
+    pptBody.classList.add('pdf-mode');
+    pptBody.innerHTML = '<div class="pdf-loading"><div class="spinner"></div>正在加载 PDF...</div>';
+
+    renderPdfToContainer(p.blob).catch(err => {
+      if (err && err.name === 'RenderingCancelledException') return;
+      console.error(err);
+      pptBody.innerHTML = '<div class="pdf-error">PDF 加载失败：' + esc(err.message || err) + '</div>';
+    });
+    return;
+  }
+
+  if (!p.slides.length){
+    const d = el('div', 'empty');
+    d.innerHTML = '<span class="icon">📄</span>未解析到幻灯片内容';
+    pptBody.appendChild(d);
+  } else {
+    p.slides.forEach((s, si) => {
+      const slide = el('div', 'slide');
+      const num = el('div', 'slide-num');
+      num.textContent = '第 ' + (si + 1) + ' 页';
+      slide.appendChild(num);
+
+      (s.images || []).forEach(u => {
+        const im = el('img');
+        im.src = u;
+        im.loading = 'lazy';
+        im.decoding = 'async';
+        slide.appendChild(im);
+      });
+
+      if (s.texts && s.texts.length){
+        const tx = el('div', 'slide-text');
+        tx.textContent = s.texts.join('\n');
+        slide.appendChild(tx);
+      }
+      pptBody.appendChild(slide);
+    });
+  }
+
+  pptViewer.classList.add('show');
+  document.body.classList.add('locked');
+  pptBody.scrollTop = 0;
+}
+
+$('pptClose').addEventListener('click', function(){
+  clearPdfView();
+  pptViewer.classList.remove('show');
+  document.body.classList.remove('locked');
+  pptBody.innerHTML = '';
+  pptBody.classList.remove('pdf-mode');
+});
+
+/* ==================== 初始化 ==================== */
+updateEmptyStates();
+updateCounts();
+setStatus('准备就绪，可随时导入文件（支持持续追加）');
+})();
+</script>
 </body>
 </html>
