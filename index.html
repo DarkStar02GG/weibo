@@ -263,7 +263,7 @@
     <button class="vact" id="vidFull">全屏</button>
   </div>
   <div id="vidStage">
-    <video id="videoEl" controls playsinline webkit-playsinline preload="metadata"></video>
+    <video id="videoEl" controls playsinline webkit-playsinline preload="metadata" loop></video>
   </div>
   <div class="speeds">
     <button class="speed" data-speed="0.5">0.5×</button>
@@ -1693,6 +1693,7 @@ function openVideo(i){
   const it = state.videos[i];
   if (!it) return;
   videoEl.src = it.url;
+  videoEl.loop = true;          // 播放结束自动无缝重播
   videoEl.playbackRate = 1;
   $('vidTitle').textContent = it.name;
   document.querySelectorAll('.speed').forEach(b => b.classList.toggle('active', b.dataset.speed === '1'));
@@ -1721,6 +1722,15 @@ $('vidFull').addEventListener('click', function(){
   else if (videoEl.webkitRequestFullscreen) videoEl.webkitRequestFullscreen();
   else if (videoEl.webkitEnterFullscreen) videoEl.webkitEnterFullscreen();
   else if (videoEl.mozRequestFullScreen) videoEl.mozRequestFullScreen();
+});
+
+// 回退方案：若某些环境 loop 未生效，ended 时手动无缝回绕
+videoEl.addEventListener('ended', function(){
+  try {
+    videoEl.currentTime = 0;
+    const p = videoEl.play();
+    if (p && p.catch) p.catch(() => {});
+  } catch(e){}
 });
 
 document.querySelectorAll('.speed').forEach(btn => {
