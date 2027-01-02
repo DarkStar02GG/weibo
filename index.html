@@ -114,7 +114,8 @@
 
   /* 视频查看器 */
   #vidStage{flex:1;position:relative;overflow:hidden;background:#000;display:flex;align-items:center;justify-content:center;min-height:0;touch-action:none;}
-  #videoEl{width:100%;height:100%;background:#000;object-fit:contain;display:block;transform-origin:center center;will-change:transform;}
+  #vidTrack{width:100%;height:100%;display:flex;align-items:center;justify-content:center;will-change:transform;backface-visibility:hidden;transform:translate3d(0,0,0);}
+  #videoEl{width:100%;height:100%;background:#000;object-fit:contain;display:block;transform-origin:center center;will-change:transform;backface-visibility:hidden;}
   .speeds{flex:0 0 auto;display:flex;gap:8px;overflow-x:auto;padding:12px 14px calc(14px + env(safe-area-inset-bottom));background:rgba(0,0,0,.78);-webkit-overflow-scrolling:touch;}
   .speeds::-webkit-scrollbar{display:none;}
   .speed{flex:0 0 auto;padding:7px 14px;border-radius:999px;background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.08);color:#d6dbe5;font-size:13px;cursor:pointer;}
@@ -263,7 +264,9 @@
     <button class="vact" id="vidFull">全屏</button>
   </div>
   <div id="vidStage">
-    <video id="videoEl" controls playsinline webkit-playsinline preload="metadata" loop></video>
+    <div id="vidTrack">
+      <video id="videoEl" controls playsinline webkit-playsinline preload="metadata" loop></video>
+    </div>
   </div>
   <div class="speeds">
     <button class="speed" data-speed="0.5">0.5×</button>
@@ -1608,6 +1611,7 @@ window.addEventListener('resize', function(){
 /* ==================== 视频查看器 ==================== */
 const vidViewer = $('vidViewer');
 const vidStage = $('vidStage');
+const vidTrack = $('vidTrack');
 const videoEl = $('videoEl');
 
 let vScale = 1, vTx = 0, vTy = 0;
@@ -1619,10 +1623,21 @@ let vLastTapPos = { x: 0, y: 0 };
 let vLastTouchTime = 0;
 let vW = 0, vH = 0;
 
+/* 上下切换状态 */
+let vidItems = null;
+let vCurIdx = 0;
+let vTrackY = 0;
+let vTrackAnimId = null;
+
 function cancelVAnim(){ if (vAnimId){ cancelAnimationFrame(vAnimId); vAnimId = null; } }
 function cancelVMove(){ if (vMoveRaf){ cancelAnimationFrame(vMoveRaf); vMoveRaf = null; } }
+function cancelVTrackAnim(){ if (vTrackAnimId){ cancelAnimationFrame(vTrackAnimId); vTrackAnimId = null; } }
+
 function applyVideoTransform(){
   videoEl.style.transform = 'translate3d(' + vTx + 'px,' + vTy + 'px,0) scale(' + vScale + ')';
+}
+function applyVTrack(){
+  vidTrack.style.transform = 'translate3d(0,' + vTrackY + 'px,0)';
 }
 function scheduleVideoRender(){
   if (vMoveRaf) return;
@@ -1636,6 +1651,29 @@ function resetVideoTransform(){
   cancelVAnim(); cancelVMove();
   vScale = 1; vTx = 0; vTy = 0;
   applyVideoTransform();
+}
+function resetVTrack(){
+  cancelVTrackAnim();
+  vTrackY = 0;
+  applyVTrack();
+}
+function animateVTrack(targetY, duration, cb){
+  cancelVTrackAnim();
+  const startY = vTrackY;
+  const start = performance.now();
+  function step(now){
+    const t = Math.min(1, (now - start) / duration);
+    const e = 1 - Math.pow(1 - t, 3);
+    vTrackY = startY + (targetY - startY) * e;
+    applyVTrack();
+    if (t < 1){
+      vTrackAnimId = requestAnimationFrame(step);
+    } else {
+      vTrackAnimId = null;
+      if (cb) cb();
+    }
+  }
+  vTrackAnimId = requestAnimationFrame(step);
 }
 function vBounds(s){
   const maxX = Math.max(0, (vW * s - vW) / 2);
@@ -1689,19 +1727,35 @@ function toggleVideoZoom(clientX, clientY){
   animateVideoTransform(s2, clamp(rawX, -b.maxX, b.maxX), clamp(rawY, -b.maxY, b.maxY), 280);
 }
 
-function openVideo(i){
-  const it = state.videos[i];
+/* 加载当前索引的视频 */
+function loadCurrentVideo(){
+  if (!vidItems || !vidItems.length) return;
+  const it = vidItems[vCurIdx];
   if (!it) return;
   videoEl.src = it.url;
-  videoEl.loop = true;          // 播放结束自动无缝重播
+  videoEl.loop = true;
   videoEl.playbackRate = 1;
   $('vidTitle').textContent = it.name;
   document.querySelectorAll('.speed').forEach(b => b.classList.toggle('active', b.dataset.speed === '1'));
-  vidViewer.classList.add('show');
-  document.body.classList.add('locked');
   resetVideoTransform();
   const p = videoEl.play();
   if (p && p.catch) p.catch(() => {});
+}
+
+function openVideo(i){
+  if (!state.videos.length) return;
+  vidItems = state.videos.slice();
+  vCurIdx = ((i % vidItems.length) + vidItems.length) % vidItems.length;
+  vidViewer.classList.add('show');
+  document.body.classList.add('locked');
+
+  requestAnimationFrame(() => {
+    const rect = vidStage.getBoundingClientRect();
+    vW = rect.width || window.innerWidth;
+    vH = rect.height || window.innerHeight;
+    resetVTrack();
+    loadCurrentVideo();
+  });
 }
 
 function closeVideo(){
@@ -1711,11 +1765,34 @@ function closeVideo(){
   vidViewer.classList.remove('show');
   document.body.classList.remove('locked');
   resetVideoTransform();
+  resetVTrack();
   vGesture = null;
+  vidItems = null;
+}
+
+/* 上下切换视频 */
+function switchVideo(dir){
+  if (!vidItems || vidItems.length <= 1){
+    animateVTrack(0, 200);
+    return;
+  }
+  cancelVTrackAnim();
+  const len = vidItems.length;
+  const outY = dir === 'next' ? -vH : vH;
+  animateVTrack(outY, 210, () => {
+    vCurIdx = (vCurIdx + (dir === 'next' ? 1 : -1) + len) % len;
+    loadCurrentVideo();
+    vTrackY = dir === 'next' ? vH : -vH;
+    applyVTrack();
+    animateVTrack(0, 240);
+  });
 }
 
 $('vidClose').addEventListener('click', closeVideo);
-$('vidReset').addEventListener('click', function(){ animateVideoTransform(1, 0, 0, 240); });
+$('vidReset').addEventListener('click', function(){
+  resetVTrack();
+  animateVideoTransform(1, 0, 0, 240);
+});
 $('vidFull').addEventListener('click', function(){
   if (Math.abs(vScale - 1) > 0.01 || vTx || vTy) resetVideoTransform();
   if (videoEl.requestFullscreen) videoEl.requestFullscreen();
@@ -1745,22 +1822,39 @@ vidStage.addEventListener('touchstart', function(e){
   vLastTouchTime = Date.now();
   const rect = vidStage.getBoundingClientRect();
   vW = rect.width; vH = rect.height;
+  cancelVTrackAnim();
+
   if (e.touches.length === 2){
     if (e.cancelable) e.preventDefault();
     cancelVAnim();
+    if (vTrackY !== 0){ vTrackY = 0; applyVTrack(); }
     const mid = touchMid(e.touches);
     const cx = rect.left + rect.width / 2;
     const cy = rect.top + rect.height / 2;
     vGesture = { type:'pinch', rect, d0: touchDist(e.touches), M0x: mid.x - cx, M0y: mid.y - cy, s0: vScale, tx0: vTx, ty0: vTy };
     return;
   }
+
   if (e.touches.length === 1){
     const t = e.touches[0];
     if (vScale > 1.01){
+      // 已放大：单指拖动画面
       cancelVAnim();
-      vGesture = { type:'pan', startX: t.clientX, startY: t.clientY, startTx: vTx, startTy: vTy, lastX: t.clientX, lastY: t.clientY, lastTime: performance.now(), vx:0, vy:0, moved:false, rect };
+      vGesture = {
+        type:'pan',
+        startX: t.clientX, startY: t.clientY,
+        startTx: vTx, startTy: vTy,
+        lastX: t.clientX, lastY: t.clientY,
+        lastTime: performance.now(), vx:0, vy:0, moved:false, rect
+      };
     } else {
-      vGesture = { type:'tap', startX: t.clientX, startY: t.clientY, moved:false, rect };
+      // 未放大：单指上下滑动切换视频 / 轻点双击缩放
+      vGesture = {
+        type:'swipe',
+        startX: t.clientX, startY: t.clientY,
+        lastX: t.clientX, lastY: t.clientY,
+        lastTime: performance.now(), vx:0, vy:0, moved:false, rect
+      };
     }
   }
 }, { passive: false });
@@ -1768,6 +1862,7 @@ vidStage.addEventListener('touchstart', function(e){
 vidStage.addEventListener('touchmove', function(e){
   if (!vGesture) return;
   const now = performance.now();
+
   if (vGesture.type === 'pinch' && e.touches.length === 2){
     if (e.cancelable) e.preventDefault();
     const d = touchDist(e.touches);
@@ -1786,6 +1881,7 @@ vidStage.addEventListener('touchmove', function(e){
     }
     return;
   }
+
   if (vGesture.type === 'pan' && e.touches.length === 1){
     if (e.cancelable) e.preventDefault();
     const t = e.touches[0];
@@ -1811,11 +1907,32 @@ vidStage.addEventListener('touchmove', function(e){
     scheduleVideoRender();
     return;
   }
-  if (vGesture.type === 'tap' && e.touches.length === 1){
+
+  if (vGesture.type === 'swipe' && e.touches.length === 1){
     const t = e.touches[0];
     const dx = t.clientX - vGesture.startX;
     const dy = t.clientY - vGesture.startY;
-    if (Math.abs(dx) > 8 || Math.abs(dy) > 8) vGesture.moved = true;
+    if (Math.abs(dx) > 6 || Math.abs(dy) > 6) vGesture.moved = true;
+
+    const dt = now - vGesture.lastTime;
+    if (dt > 0){
+      const nvy = (t.clientY - vGesture.lastY) / dt;
+      vGesture.vy = vGesture.vy * 0.6 + nvy * 0.4;
+    }
+    vGesture.lastX = t.clientX; vGesture.lastY = t.clientY; vGesture.lastTime = now;
+
+    if (vidItems && vidItems.length > 1 && Math.abs(dy) >= Math.abs(dx)){
+      if (e.cancelable) e.preventDefault();
+      let ny = dy;
+      const maxOut = vH * 0.92;
+      if (ny < -maxOut) ny = -maxOut;
+      if (ny > maxOut) ny = maxOut;
+      // 首尾边界阻尼
+      if (vCurIdx === 0 && ny > 0) ny *= 0.32;
+      if (vCurIdx === vidItems.length - 1 && ny < 0) ny *= 0.32;
+      vTrackY = ny;
+      applyVTrack();
+    }
   }
 }, { passive: false });
 
@@ -1824,7 +1941,13 @@ vidStage.addEventListener('touchend', function(e){
     if (vGesture && vGesture.type === 'pinch'){
       const t = e.touches[0];
       const rect = vidStage.getBoundingClientRect();
-      vGesture = { type:'pan', startX: t.clientX, startY: t.clientY, startTx: vTx, startTy: vTy, lastX: t.clientX, lastY: t.clientY, lastTime: performance.now(), vx:0, vy:0, moved:false, rect };
+      vGesture = {
+        type:'pan',
+        startX: t.clientX, startY: t.clientY,
+        startTx: vTx, startTy: vTy,
+        lastX: t.clientX, lastY: t.clientY,
+        lastTime: performance.now(), vx:0, vy:0, moved:false, rect
+      };
     }
     return;
   }
@@ -1834,8 +1957,21 @@ vidStage.addEventListener('touchend', function(e){
   flushVideoRender();
   vLastTouchTime = Date.now();
   const t = e.changedTouches[0];
-  if (g.type === 'tap'){
+
+  if (g.type === 'pinch'){ vSpringBack(); return; }
+
+  if (g.type === 'pan'){
+    const b = vBounds(vScale);
+    let targetX = clamp(vTx + g.vx * 180, -b.maxX, b.maxX);
+    let targetY = clamp(vTy + g.vy * 180, -b.maxY, b.maxY);
+    const dist = Math.hypot(targetX - vTx, targetY - vTy);
+    animateVideoTransform(vScale, targetX, targetY, clamp(dist * 0.7, 180, 420));
+    return;
+  }
+
+  if (g.type === 'swipe'){
     if (!g.moved){
+      // 轻点：双击缩放判定
       const now = Date.now();
       const dx = t.clientX - vLastTapPos.x;
       const dy = t.clientY - vLastTapPos.y;
@@ -1846,16 +1982,24 @@ vidStage.addEventListener('touchend', function(e){
         vLastTapTime = now;
         vLastTapPos = { x: t.clientX, y: t.clientY };
       }
+      if (vTrackY !== 0) animateVTrack(0, 200);
+      return;
+    }
+
+    if (!vidItems || vidItems.length <= 1){
+      animateVTrack(0, 200);
+      return;
+    }
+
+    const threshold = Math.min(vH * 0.16, 120);
+    if (vTrackY < -threshold || (g.vy < -0.35 && vTrackY < -20)){
+      switchVideo('next');
+    } else if (vTrackY > threshold || (g.vy > 0.35 && vTrackY > 20)){
+      switchVideo('prev');
+    } else {
+      animateVTrack(0, 220);
     }
     return;
-  }
-  if (g.type === 'pinch'){ vSpringBack(); return; }
-  if (g.type === 'pan'){
-    const b = vBounds(vScale);
-    let targetX = clamp(vTx + g.vx * 180, -b.maxX, b.maxX);
-    let targetY = clamp(vTy + g.vy * 180, -b.maxY, b.maxY);
-    const dist = Math.hypot(targetX - vTx, targetY - vTy);
-    animateVideoTransform(vScale, targetX, targetY, clamp(dist * 0.7, 180, 420));
   }
 }, { passive: false });
 
